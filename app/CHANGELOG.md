@@ -1,3 +1,11 @@
+## 2.25.0 — 2026-12-01 (release: goedgekeurde branches samengevoegd)
+
+- **Zetasizer (DLS/ZETA)**: runs uit een DTS-bestand kunnen per sample worden toegewezen; standaard blijven runs van één bestand bij elkaar. Meerdere zeta-DTS-bestanden kunnen in één grafiek. Nieuwe zetagrafiek (zeta_plot.py) met spreiding tussen runs als foutbalk.
+- **PXRD**: 2θ-bereik 0–120 °2θ. Buiten de gemeten data wordt een waarschuwing getoond; er wordt niets geëxtrapoleerd.
+- **Particle sizer (rods)**: staafcontouren worden op de pagina getekend (rods.overlay_array). Uitsluitingscirkels blijven apart.
+- **CIF-tab**: structuurfiguren met optionele 10 Å-schaalbalk, kleurlegenda en zone-titel ([001]/[100]/[010]); export naar PNG en TIFF op 300 dpi, alleen bij download.
+- **PXRD/CIF-tab**: hkl-indexering: gestippelde lijnen en hkl-labels bij gekozen reflecties, op de 2θ uit de celparameters (Cu Kα1, afgerond op 1,5406 Å).
+
 # Changelog
 
 ## 2.24.2 — 2026-11-27 (hotfix: versie-bump; v2.24.1 mislukt op de versie-controle)
