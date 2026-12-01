@@ -37,7 +37,7 @@ def page_pxrd():
     samples = sample_table(files, "pxrd_tab")
     opts, off = proc_controls("pxrd", "ALS", "max")
     c1, c2, c3 = st.columns(3)
-    lo, hi = NE.slider_in(c1, "2θ range (°)", 2.0, 90.0, (4.0, 50.0), 0.5)
+    lo, hi = NE.slider_in(c1, "2θ range (°)", 0.0, 120.0, (4.0, 50.0), 0.5)
     ref_mode = c2.selectbox("Reference pattern", ["Simulate from bundled MOF-801 CIF (COD 4121459)", "Simulate from bundled UiO-66 CIF (COD 4512074)",
                                                   "Upload CIF", "Upload .xy reference", "none"], index=4)     # v2.18.4: no reference unless you choose one
     subst = c3.selectbox("Metal in simulation", ["As in the CIF (no substitution)", "Hf (replace Zr)"])           # v2.18.4: Hf is an option, not the default
@@ -67,6 +67,8 @@ def page_pxrd():
             d = R.read_pxrd(f, f.name)
         except Exception as e:
             st.error(f"{f.name}: {e}"); continue
+        if hi > float(np.nanmax(d.x)) + 1e-9:          # v2.24.3: no data above the last measured 2θ; say so, do not extend the pattern
+            st.warning(f"{f.name}: measured data end at {float(np.nanmax(d.x)):.2f} °2θ; the range above that is shown empty, nothing is extrapolated.")
         rg = d.attrs.get("rigaku")
         extra = []
         if rg:                                   # Rigaku SmartLab .rasx / .ras: metadata → store, flag non-2θ/θ scans
