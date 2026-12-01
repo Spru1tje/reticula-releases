@@ -132,17 +132,33 @@ def page_structure():
         n_mol = len(CX._components(sites, bonds)) if sites else 0
         st.caption(f"{len(sites)} atoms, {len(bonds)} bonds, {n_mol} fragment(s), {len(hb)} H-bond(s) drawn"
                    + (" · polymeric framework (molecules = connected network)" if getattr(struct, "polymeric", False) else ""))
+        f1, f2, f3 = st.columns(3)
+        ext_bar = f1.checkbox("10 Å scale bar", False, key="cx_bar", help="Publication extra: bar of 10 Å in the bottom-right corner")
+        ext_key = f2.checkbox("Colour key", False, key="cx_key", help="Legend of the elements that occur in the figure")
+        ext_zone = f3.checkbox("Zone-axis title", False, key="cx_zone", help="Title with the viewing direction, e.g. [001] (only for a/b/c views)")
         fig, ax = plt.subplots(figsize=(4.5, 4.5))
         CP.draw(ax, struct, sites, bonds, style=style, prob=prob, labels=labels, hbonds=hb, show_cell=cell, triad=triad, view=V,
                 polyhedra=poly and is_mof, cells=sc, h_scale=hsc, label_offsets=offs)
-        if ttl:
-            ax.set_title(f"{struct.name}: {dict(asu='asymmetric unit', molecules='molecules', packing='packing', cell='unit cell', supercell='supercell')[mode]}"
-                         f", view {view}", fontsize=7)
+        from mfs import cif_figure as CF
+        if ext_bar:
+            CF.add_scale_bar(ax)
+        if ext_key:
+            CF.add_colour_key(ax, CF.colour_key_entries(sites))
+        # one title: the 'Title on figure' text and/or the zone label (CF.figure_title combines them, never overwrites)
+        _zone = {"a": (1, 0, 0), "b": (0, 1, 0), "c": (0, 0, 1)}.get(view) if ext_zone else None
+        _base = (f"{struct.name}: {dict(asu='asymmetric unit', molecules='molecules', packing='packing', cell='unit cell', supercell='supercell')[mode]}"
+                 f", view {view}") if ttl else None
+        _title = CF.figure_title(_base, _zone)
+        if _title:
+            ax.set_title(_title, fontsize=7)
         if style == "ortep":
             ax.text(0.01, 0.01, f"{prob:.0%} probability ellipsoids", transform=ax.transAxes, fontsize=6, color="#555")
         xyz = pd.DataFrame([{"label": s["label"], "el": s["el"], "x": s["xyz"][0], "y": s["xyz"][1], "z": s["xyz"][2],
                              "symmetry": struct.symcode(s["op"], s["T"])} for s in sites])
         show(fig, f"{struct.name}_{style}_{mode}_{view}", data=xyz, controls=False)
+        # lazy: the bytes are made only when the button is clicked (dl accepts a callable), not on every rerun
+        dl(st, "Figure PNG (300 dpi)", lambda: CF.export(fig, formats=("png",))["png"], f"{struct.name}_{style}_{view}.png", "cx_png")
+        dl(st, "Figure TIFF (300 dpi)", lambda: CF.export(fig, formats=("tif",))["tif"], f"{struct.name}_{style}_{view}.tif", "cx_tif")
     # ---- H-bonds
     hbr = CX.hbonds(struct)
     with tabs[1]:
@@ -182,6 +198,8 @@ def page_structure():
                 sim, sticks = _cif_pxrd(text, lo, hi, fw)
             except Exception as e:
                 st.error(f"Simulation failed: {e}"); sim = None
+        hk_txt = st.text_input("Index reflections (hkl, e.g. 002 110 020 220 040 330)", "", key="cx_hkl",
+                               help="Dotted lines at the 2θ of these reflections from the cell in the file (Cu Kα1). Empty = none.")
         if sim is not None:
             mf = st.file_uploader("Measured pattern for overlay (.xy / .txt / .csv)", key="cx_px_meas")
             meas = fitr = None
@@ -199,6 +217,14 @@ def page_structure():
             else:
                 fig, ax = plt.subplots(figsize=(5.5, 3.0)); rax = None
             CPX.draw(ax, sim, sticks, label_top=int(nl), meas=meas, fitres=fitr, rax=rax, name=struct.name)
+            from mfs import pxrd_hkl as HK
+            _hk, _hk_bad = HK.parse_hkl(hk_txt)
+            if _hk_bad:
+                st.warning("Not read as hkl: " + ", ".join(_hk_bad) + " (use e.g. 002 or 1-10)")
+            if _hk:
+                _drawn, _skip = HK.draw(ax, HK.positions(struct.M, _hk, HK.CU_KA1))
+                if _skip:
+                    st.info("Not reachable with Cu Kα1 or outside the 2θ range: " + ", ".join(HK.label(h) for h in _skip))
             show(fig, f"{struct.name}_simulated_PXRD", data=pd.DataFrame({"2theta": sim.x, "I_sim": sim.y}))
             st.dataframe(CPX.table(sticks, 30), hide_index=True, width="stretch")
     # ---- pores
