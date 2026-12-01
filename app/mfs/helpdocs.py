@@ -167,6 +167,8 @@ DOCS["Structure (CIF)"] = _doc(
     N("Choose the drawing style (ORTEP, ball-and-stick, stick, space-filling), the view (along an axis, a [uvw] direction, a (hkl) plane or best view), and what to show (ASU, molecules, packing, supercell, hydrogen bonds)."),
     N("Download the figure, or the SI tables (crystal data, bond lengths, angles, torsions with esd) as DOCX or XLSX."),
     N("Optional: simulated powder pattern with hkl labels and overlay on your measured pattern; MOF pore quantities (Di, Df, void fraction, accessible surface area); Hirshfeld fingerprint (experimental)."),
+    N("Figure extras (off by default): 10 Å scale bar, colour key of the elements that occur, and a zone-axis title such as [001] for an a, b or c view. Download the figure as PNG or TIFF, 300 dpi."),
+    N("PXRD hkl indexing: type reflections such as 002 110 020 (or 1-10 for a negative index). Dotted lines mark their 2θ from the cell in the file, Cu Kα1; no intensities are invented and an unreachable reflection is reported."),
     H("Limits"),
     B("The drawings here have no colour controls, because the colours carry information; Simple mode does not apply."),
     B("A NU-1000 CIF is not bundled; load your own."),
