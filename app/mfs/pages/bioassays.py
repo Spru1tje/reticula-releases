@@ -77,24 +77,34 @@ def page_zeta():
             st.caption(_zr["note"])
         else:
             st.info(_zr.get("status"))
-    files = files_input("Zetasizer export (CSV / Excel / .dts)", ["csv", "txt", "xlsx", "xls", "dts"], "Zeta-DLS/*.csv", "zeta", multiple=False)
+    files = files_input("Zetasizer export (CSV / Excel / .dts)", ["csv", "txt", "xlsx", "xls", "dts"], "Zeta-DLS/*.csv", "zeta", multiple=True)
     if not files:
         return
-    z = dict(R.read_zetasizer(files[0], files[0].name))
-    if z.get("note"):
-        st.info(z["note"])
-    if "rec" in z["summary"].columns and len(z["summary"]) > 1:        # v2.14: every run (record) can be switched off; means and graphs follow
-        _s0 = z["summary"]
-        _tab = pd.DataFrame({"use": True, "sample": _s0["sample"].astype(str), "run": _s0["run"] if "run" in _s0 else _s0["rec"] + 1,
-                             "Z-avg (nm)": _s0["z_avg"].round(1), "PDI": _s0["pdi"].round(3), "ζ (mV)": _s0["zeta"].round(1)})
-        with st.expander(f"🔁 Runs / records ({len(_tab)}) – untick a run to leave it out of the averages and graphs", expanded=len(_tab) <= 12):
-            _ed = st.data_editor(_tab, key="zeta_runs|" + files[0].name, hide_index=True, width="stretch", height=min(360, 38 + 35 * len(_tab)),
-                                 disabled=["sample", "run", "Z-avg (nm)", "PDI", "ζ (mV)"])
-            _keep = _s0["rec"][_ed["use"].to_numpy()].tolist()
-            st.caption(f"{len(_keep)} of {len(_tab)} runs used.")
-        if not _keep:
-            st.info("No run selected."); return
-        z = R.select_records(z, _keep)
+    parts = []
+    for _f in files:
+        _zf = dict(R.read_zetasizer(_f, _f.name))
+        if _zf.get("note"):
+            st.info(_zf["note"])
+        if "rec" in _zf["summary"].columns and len(_zf["summary"]) > 1:       # v2.14: every run (record) can be switched off, and given another sample
+            _s0 = _zf["summary"]
+            _tab = pd.DataFrame({"use": True, "sample": _s0["sample"].astype(str), "run": _s0["run"] if "run" in _s0 else _s0["rec"] + 1,
+                                 "Z-avg (nm)": _s0["z_avg"].round(1), "PDI": _s0["pdi"].round(3), "ζ (mV)": _s0["zeta"].round(1)})
+            with st.expander(f"🔁 Runs / records of {_f.name} ({len(_tab)}) – untick a run to leave it out; change its sample name to move it to another sample",
+                             expanded=len(_tab) <= 12):
+                _ed = st.data_editor(_tab, key="zeta_runs|" + _f.name, hide_index=True, width="stretch", height=min(360, 38 + 35 * len(_tab)),
+                                     disabled=["run", "Z-avg (nm)", "PDI", "ζ (mV)"])
+                _names = {int(r): str(n_).strip() for r, n_ in zip(_s0["rec"], _ed["sample"]) if str(n_).strip()}
+                _keep = _s0["rec"][_ed["use"].to_numpy()].tolist()
+                st.caption(f"{len(_keep)} of {len(_tab)} runs used.")
+            _zf = R.assign_samples(_zf, _names)                             # default: no change (names as in the file)
+            if not _keep:
+                st.info(f"No run selected in {_f.name}.")
+                continue
+            _zf = R.select_records(_zf, _keep)
+        parts.append((_f.name, _zf))
+    if not parts:
+        return
+    z = R.merge_zetasizer(parts) if len(parts) > 1 else parts[0][1]
     _sel = sample_names_list(list(pd.unique(z["summary"]["sample"].astype(str))), "zeta_samples")
     z["summary"] = _apply_sample_list(z["summary"], "sample", None, _sel)
     if z.get("dist") is not None:
@@ -136,14 +146,9 @@ def page_zeta():
         s = f"{v:.{nd}f}" + (f" ± {sd:.{nd}f}" if with_sd and np.isfinite(sd) else "")
         return s + (f" {unit}" if unit else "")
 
-    def draw_zeta(ax, zs=zs):
-        cols = S.colours_for(zs["label"]); xs = np.arange(len(zs))
-        ax.bar(xs, zs.zeta, 0.65, yerr=zs.zeta_sd, color=cols, edgecolor="k", lw=0.6, error_kw=dict(lw=0.7, capsize=2.5))
-        ax.axhline(0, color="k", lw=0.6); ax.set_xticks(xs, zs.label, rotation=30, ha="right")
-        ax.tick_params(axis="x", which="minor", bottom=False, top=False); ax.set_ylabel(r"$\zeta$-potential (mV)")
-        if show_leg_z:
-            from matplotlib.patches import Patch
-            ax.legend([Patch(facecolor=c, edgecolor="k", lw=0.6) for c in cols], list(zs.label), loc="best")
+    def draw_zeta(ax, zs=zs, runs=z["summary"]):
+        from mfs import zeta_plot as ZP
+        ZP.draw_zeta_bars(ax, zs, runs, show_leg_z)
     fig, ax = newfig(); draw_zeta(ax)
     show(fig, "zeta", zs, draw_zeta, "Zeta potential")
     if z.get("dist") is not None:

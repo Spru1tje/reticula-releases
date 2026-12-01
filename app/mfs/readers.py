@@ -1089,6 +1089,55 @@ def select_records(z: dict, keep) -> dict:
     return out
 
 
+def assign_samples(z: dict, names_by_rec: dict) -> dict:
+    """Give single runs another sample name. names_by_rec maps the record number ('rec') to a sample name; records not in the map keep
+    their name, so the default (the runs of one .dts file belong together) is unchanged. The size distribution and the zeta distribution
+    take the name of their record."""
+    out = dict(z)
+    s = z["summary"].copy()
+    s["sample"] = [str(names_by_rec.get(int(r), n)) for r, n in zip(s["rec"], s["sample"])]
+    out["summary"] = s
+    final = dict(zip(s["rec"].astype(int), s["sample"]))
+    for key in ("dist", "zdist"):
+        if z.get(key) is not None and len(z[key]):
+            d = z[key].copy()
+            d["sample"] = [final.get(int(r), n) for r, n in zip(d["rec"], d["sample"])]
+            out[key] = d
+    return out
+
+
+def merge_zetasizer(parts) -> dict:
+    """Several .dts files in one result. parts = [(file name, result of read_zetasizer), ...]. Record numbers are made unique over the
+    files (the 'rec' of each file is shifted), and every summary row gets the file it came from ('file'). Samples with the same name
+    in two files are one sample: their runs are averaged together."""
+    summ, dists, zds, notes, off = [], [], [], [], 0
+    for fname, z in parts:
+        if not z or z.get("summary") is None:
+            continue
+        s = z["summary"].copy()
+        if not len(s):
+            continue
+        base = int(s["rec"].astype(int).min())            # this file's own first record number, moved to the running offset (no gaps)
+        span = int(s["rec"].astype(int).max()) - base + 1  # number of distinct record numbers in this file (the offset is taken from it, not from the shifted values)
+        shift = off - base
+        s["rec"] = s["rec"].astype(int) + shift
+        s["file"] = fname
+        summ.append(s)
+        if z.get("dist") is not None and len(z["dist"]):
+            d = z["dist"].copy(); d["rec"] = d["rec"].astype(int) + shift; dists.append(d)
+        if z.get("zdist") is not None and len(z["zdist"]):
+            zd = z["zdist"].copy(); zd["rec"] = zd["rec"].astype(int) + shift; zds.append(zd)
+        if z.get("note"):
+            notes.append(f"{fname}: {z['note']}")
+        off += span
+    if not summ:
+        return {"summary": pd.DataFrame(), "dist": None, "zdist": None, "note": ""}
+    return {"summary": pd.concat(summ, ignore_index=True),
+            "dist": pd.concat(dists, ignore_index=True) if dists else None,
+            "zdist": pd.concat(zds, ignore_index=True) if zds else None,
+            "note": "\n".join(notes)}
+
+
 def read_zetasizer(src, name: str = ""):
     """Malvern Zetasizer software 'Export' (CSV or Excel with the selected parameters; Zetasizer Nano / Ultra).
     Returns dict(summary=DataFrame, dist=DataFrame|None) with columns sample, z_avg, pdi, zeta, zeta_sd."""
