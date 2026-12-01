@@ -36,12 +36,17 @@ def segment_cached(im, nm_per_px, min_area_px=25):
 
 
 @st.cache_data(show_spinner=False, max_entries=16)
+def rods_cached_full(im, nm_per_px):
+    """(label image, rod-type objects) of one micrograph, cached. The label image is needed to draw the rod outlines."""
+    from mfs import rods as RO
+    lab, objs = RO.segment_rods(im, nm_per_px, min_area_px=25)
+    RO.flag_agglomerates(objs, nm_per_px)
+    return lab, objs
+
+
 def rods_cached(im, nm_per_px):
     """Rod-type objects (length, width, aspect, solidity, flags) of one micrograph, cached. Agglomerates are flagged."""
-    from mfs import rods as RO
-    _, objs = RO.segment_rods(im, nm_per_px, min_area_px=25)
-    RO.flag_agglomerates(objs, nm_per_px)
-    return objs
+    return rods_cached_full(im, nm_per_px)[1]
 
 
 def _nearest(objs, x, y, max_px=8.0):

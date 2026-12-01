@@ -133,18 +133,26 @@ def summary(objs):
             "aspect_median": float(np.median([o["aspect"] for o in good]))}
 
 
-def overlay(im, lab, objs, path, crop=None):
-    """Save a picture of the micrograph with the accepted objects (red) and the film-edge objects (blue) for checking."""
-    from PIL import Image
+def overlay_array(im, lab, objs, crop=None):
+    """RGB picture of the micrograph with the rod OUTLINES (one-pixel contour of each object): accepted objects in red,
+    film-edge objects in blue, agglomerates in green, objects excluded by a circle or by the minimum area in yellow."""
     edge = (lab > 0) & (lab != ndi.grey_erosion(lab, size=3))
     rgb = np.stack([np.asarray(im)] * 3, -1).astype(np.uint8)
     film = {o["id"] for o in objs if o["film_edge"]}
-    rgb[edge & ~np.isin(lab, list(film))] = [255, 0, 0]
-    rgb[edge & np.isin(lab, list(film))] = [0, 120, 255]
+    excl = {o["id"] for o in objs if o.get("manual_excluded")}
     agg = {o["id"] for o in objs if o.get("agglomerate")}
-    rgb[edge & np.isin(lab, list(agg))] = [0, 200, 0]          # agglomerates (not counted) in green
+    rgb[edge & np.isin(lab, list(film))] = [0, 120, 255]
+    rgb[edge & np.isin(lab, list(agg))] = [0, 200, 0]
+    rgb[edge & np.isin(lab, list(excl))] = [255, 200, 0]
+    rgb[edge & ~np.isin(lab, list(film | agg | excl))] = [255, 0, 0]
     if crop is not None:
         y0, y1, x0, x1 = crop
         rgb = rgb[y0:y1, x0:x1]
-    Image.fromarray(rgb).save(path)
+    return rgb
+
+
+def overlay(im, lab, objs, path, crop=None):
+    """Save the picture from overlay_array to path (PNG)."""
+    from PIL import Image
+    Image.fromarray(overlay_array(im, lab, objs, crop)).save(path)
     return path

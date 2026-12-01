@@ -897,24 +897,28 @@ def sem_particles(allims):
                 if _im_first.ndim == 3:
                     _im_first = _im_first.mean(axis=2)
                 _circles = AUI2.circle_picker(_im_first, [], "rodexcl")
-                _summ, _parts = [], []
+                _summ, _parts, _outlines = [], [], []
                 for _im in ims:
                     _img = np.asarray(_im["image"][:_im.get("crop_row") or None])
                     if _img.ndim == 3:
                         _img = _img.mean(axis=2)
                     _nm = float(_im["pixel_nm"])
-                    _objs = [dict(o) for o in AUI2.rods_cached(_img, _nm)]
+                    _lab_r, _raw_r = AUI2.rods_cached_full(_img, _nm)
+                    _objs = [dict(o) for o in _raw_r]
                     RO.in_circles(_objs, _circles)
                     for _o in _objs:
                         _o["manual_excluded"] = _o["manual_excluded"] or (_o["area_px"] * _nm * _nm < _amin)
                     _c2.caption(f"{sum(1 for _o in _objs if _o['manual_excluded'])} objects excluded in {_im.get('file')}")
                     _s = RO.summary(_objs)
+                    _outlines.append((_im.get("file"), RO.overlay_array(_img, _lab_r, _objs)))
                     _summ.append({"image": _im.get("file"), "nm/px": round(_nm, 4), **{("n_rods" if k == "n" else k): (round(v, 2) if isinstance(v, float) else v) for k, v in _s.items()}})
                     for o in _objs:
                         _parts.append({"image": _im.get("file"), "length_nm": round(o["length_nm"], 2), "width_nm": round(o["width_nm"], 2),
                                        "aspect": round(o["aspect"], 2), "area_nm2": round(o["area_px"] * _nm * _nm, 1),
                                        "solidity": round(o["solidity"], 3), "agglomerate": bool(o.get("agglomerate")),
                                        "film_edge": bool(o["film_edge"])})
+                for _name, _pic in _outlines:
+                    st.image(_pic, caption=f"Rod outlines: {_name} (red counted, yellow excluded, green clump, blue film rim)")
                 st.caption("Rod measurement: length = full major axis, width = full minor axis of the same-moment ellipse. "
                            "Clumps and film-rim objects are not counted. Experimental; not validated against a manual sizing.")
                 st.dataframe(pd.DataFrame(_summ), hide_index=True)
