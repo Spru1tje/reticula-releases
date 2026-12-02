@@ -136,6 +136,13 @@ def page_zeta():
     with_sd = c4.checkbox("± SD (records)", True, key="zeta_show_sd", help="Mean ± standard deviation over the records of a sample (needs ≥ 2)")
     c1, c2 = st.columns(2)
     show_leg_z = c1.checkbox("Legend in the zeta-potential figure", False, key="zeta_bar_leg")
+    _bar_names = list(dict.fromkeys(zs["label"]))
+    show_runs_z = c2.multiselect("Runs (white dots) shown for", _bar_names, default=_bar_names, key="zeta_bar_runs_s",
+                                 help="Untick a sample to hide the single runs (white dots) on its bar")
+    d1, d2, d3 = st.columns(3)
+    show_vals_z = d1.checkbox("Value labels on the bars", True, key="zeta_bar_vals", help="The mean ζ above or below each bar")
+    show_err_z = d2.checkbox("Error bars", True, key="zeta_bar_err", help="Spread of the runs of each sample (± SD)")
+    bar_w_z = NE.slider_in(d3, "Bar width", 0.1, 1.0, 0.65, 0.05, key="zeta_bar_w") if d3.checkbox("Set bar width", False, key="zeta_bar_wc") else None
     _annot = show_z or show_p or show_zp
     # with the coloured texts on, the legend is redundant (each line names its sample): off by default then, tick it to bring it back
     show_leg_d = c2.checkbox("Legend in the DLS figure", not _annot, key="zeta_dls_leg_" + ("a" if _annot else "n"))
@@ -148,7 +155,8 @@ def page_zeta():
 
     def draw_zeta(ax, zs=zs, runs=z["summary"]):
         from mfs import zeta_plot as ZP
-        ZP.draw_zeta_bars(ax, zs, runs, show_leg_z)
+        ZP.draw_zeta_bars(ax, zs, runs, show_leg_z, show_runs=show_runs_z, show_sd_text=with_sd,   # the ± follows the SD tick
+                          show_values=show_vals_z, show_errorbars=show_err_z, width=bar_w_z)
     fig, ax = newfig(); draw_zeta(ax)
     show(fig, "zeta", zs, draw_zeta, "Zeta potential")
     if z.get("dist") is None and (show_z or show_p or show_zp):   # the texts live in the DLS figure, which needs the size distribution

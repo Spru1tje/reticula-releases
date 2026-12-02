@@ -10,28 +10,39 @@ import numpy as np
 from mfs import style as S
 
 
-def draw_zeta_bars(ax, zs, runs, show_legend: bool = False):
-    """zs: one row per sample with columns label, sample, zeta, zeta_sd (the page's summary). runs: the runs (column sample, zeta)."""
+def _runs_on(sample, show_runs) -> bool:
+    """show_runs is True/False for every sample, or the names of the samples whose runs are drawn."""
+    if isinstance(show_runs, bool):
+        return show_runs
+    return str(sample) in {str(x) for x in show_runs}
+
+
+def draw_zeta_bars(ax, zs, runs, show_legend: bool = False, show_runs: bool = True, show_sd_text: bool = True,
+                   show_values: bool = True, show_errorbars: bool = True, width=None):
+    """zs: one row per sample with columns label, sample, zeta, zeta_sd (the page's summary). runs: the runs (column sample, zeta).
+    show_runs: True / False for all samples, or a collection of sample names whose runs (white dots) are drawn; the bars stay.
+    show_sd_text=False writes only the mean ('19.1 mV'); the value label sits above (below) the end of the error bar, not on it."""
     labels = list(zs["label"])
     n = len(labels)
     xs = np.arange(n)
-    width = 0.4 if n == 1 else 0.65
+    width = width if width is not None else (0.4 if n == 1 else 0.65)     # auto width unless the user sets one
     cols = S.colours_for(zs["label"])
     zeta = np.asarray(zs["zeta"], float)
     sd = np.asarray(zs["zeta_sd"], float)
-    ax.bar(xs, zeta, width, color=cols, edgecolor="k", lw=0.6, yerr=sd, error_kw=dict(lw=0.7, capsize=2.5))
+    ax.bar(xs, zeta, width, color=cols, edgecolor="k", lw=0.6, yerr=sd if show_errorbars else None, error_kw=dict(lw=0.7, capsize=2.5))
     for x_, sample, c_ in zip(xs, zs["sample"], cols):
         pts = runs.loc[runs["sample"].astype(str) == str(sample), "zeta"].astype(float).to_numpy()
         pts = pts[np.isfinite(pts)]
-        if len(pts) > 1:                                  # the single runs, spread evenly over the bar width
+        if _runs_on(sample, show_runs) and len(pts) > 1:  # the single runs, spread evenly over the bar width
             offs = np.linspace(-width / 3, width / 3, len(pts))
             ax.scatter(x_ + offs, pts, s=12, color="white", edgecolor="k", lw=0.5, zorder=3)
     for x_, z_, s_ in zip(xs, zeta, sd):
-        if not np.isfinite(z_):
+        if not show_values or not np.isfinite(z_):
             continue
-        txt = f"{z_:.1f}" + (f" ± {s_:.1f}" if np.isfinite(s_) else "") + " mV"
+        txt = f"{z_:.1f}" + (f" ± {s_:.1f}" if show_sd_text and np.isfinite(s_) else "") + " mV"
         above = z_ >= 0
-        ax.annotate(txt, (x_, z_), xytext=(0, 4 if above else -4), textcoords="offset points",
+        tip = (z_ + (s_ if show_errorbars and np.isfinite(s_) else 0.0)) if above else (z_ - (s_ if show_errorbars and np.isfinite(s_) else 0.0))
+        ax.annotate(txt, (x_, tip), xytext=(0, 3 if above else -3), textcoords="offset points",
                     ha="center", va="bottom" if above else "top", fontsize=plt_small_font(ax), color="k")
     ax.axhline(0, color="k", lw=0.6)
     ax.set_xlim(-0.6, n - 0.4)
