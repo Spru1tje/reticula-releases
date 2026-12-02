@@ -151,6 +151,9 @@ def page_zeta():
         ZP.draw_zeta_bars(ax, zs, runs, show_leg_z)
     fig, ax = newfig(); draw_zeta(ax)
     show(fig, "zeta", zs, draw_zeta, "Zeta potential")
+    if z.get("dist") is None and (show_z or show_p or show_zp):   # the texts live in the DLS figure, which needs the size distribution
+        st.info("The Z-average / PDI / ζ texts are drawn in the DLS figure, and that figure needs the size distribution. "
+                "This file has none, so the DLS figure is not shown and the ticks have no figure to change.")
     if z.get("dist") is not None:
         kinds = [(k_, lab_) for k_, lab_ in (("intensity", "Intensity"), ("volume", "Volume"), ("number", "Number"))
                  if k_ in z["dist"].columns and z["dist"][k_].notna().any()]
