@@ -10,11 +10,13 @@ import numpy as np
 from mfs import style as S
 
 
-def _runs_on(sample, show_runs) -> bool:
-    """show_runs is True/False for every sample, or the names of the samples whose runs are drawn."""
+def _runs_on(sample, show_runs, label=None) -> bool:
+    """show_runs is True/False for every sample, or a collection of names whose runs are drawn. A name matches the sample's name
+    (e.g. 'ZrO2') or its chart label (e.g. 'ZrO$_2$'), because the page offers the label."""
     if isinstance(show_runs, bool):
         return show_runs
-    return str(sample) in {str(x) for x in show_runs}
+    chosen = {str(x) for x in show_runs}
+    return str(sample) in chosen or (label is not None and str(label) in chosen)
 
 
 def draw_zeta_bars(ax, zs, runs, show_legend: bool = False, show_runs: bool = True, show_sd_text: bool = True,
@@ -30,10 +32,10 @@ def draw_zeta_bars(ax, zs, runs, show_legend: bool = False, show_runs: bool = Tr
     zeta = np.asarray(zs["zeta"], float)
     sd = np.asarray(zs["zeta_sd"], float)
     ax.bar(xs, zeta, width, color=cols, edgecolor="k", lw=0.6, yerr=sd if show_errorbars else None, error_kw=dict(lw=0.7, capsize=2.5))
-    for x_, sample, c_ in zip(xs, zs["sample"], cols):
+    for x_, sample, lbl, c_ in zip(xs, zs["sample"], labels, cols):
         pts = runs.loc[runs["sample"].astype(str) == str(sample), "zeta"].astype(float).to_numpy()
         pts = pts[np.isfinite(pts)]
-        if _runs_on(sample, show_runs) and len(pts) > 1:  # the single runs, spread evenly over the bar width
+        if _runs_on(sample, show_runs, lbl) and len(pts) > 1:  # the single runs, spread evenly over the bar width
             offs = np.linspace(-width / 3, width / 3, len(pts))
             ax.scatter(x_ + offs, pts, s=12, color="white", edgecolor="k", lw=0.5, zorder=3)
     for x_, z_, s_ in zip(xs, zeta, sd):

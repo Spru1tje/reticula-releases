@@ -125,3 +125,16 @@ def test_runs_can_be_switched_per_sample():
     fig, ax = plt.subplots(); ZP.draw_zeta_bars(ax, zs, runs, show_runs=[])
     assert _dots(ax) == [], "no sample ticked: no dots"
     plt.close(fig)
+
+
+def test_zro2_sample_gets_its_dots_when_selected_by_label():
+    """The page offers the chart LABEL ('ZrO$_2$') in the runs selector; the sample name is 'ZrO2'. Both must match."""
+    from mfs import zeta_plot as ZP
+    zs = pd.DataFrame({"sample": ["ZrO2", "PM"], "label": ["ZrO$_2$", "PM"], "zeta": [30.0, -9.0], "zeta_sd": [1.0, 1.0]})
+    runs = pd.DataFrame({"sample": ["ZrO2", "ZrO2", "PM", "PM"], "zeta": [31.0, 29.0, -9.5, -8.5]})
+    fig, ax = plt.subplots(); ZP.draw_zeta_bars(ax, zs, runs, show_runs=["ZrO$_2$"])
+    assert len(_dots(ax)) == 1, "ZrO2 selected by its label must get its dots"
+    plt.close(fig)
+    fig, ax = plt.subplots(); ZP.draw_zeta_bars(ax, zs, runs, show_runs=["ZrO$_2$", "PM"])
+    assert len(_dots(ax)) == 2, "both selected by label: two dot groups"
+    plt.close(fig)
