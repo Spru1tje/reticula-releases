@@ -281,6 +281,19 @@ def page_sorption():
         fig, ax = newfig(); draw_cpsd(ax)
         show(fig, "PSD_computed", pd.concat([pd.DataFrame({"sample": n, "w (nm)": r_["w"], "dV/dw": r_["dVdw"], "V_cum": r_["V_cum"],
                                                             "method": r_["method"]}) for n, r_ in comp]), draw_cpsd, "PSD (computed)", units={"x": "pore_nm"})
+        # v2.25.1: the pore volume as numbers (from the PSD grid) and the PSD with its cumulative volume side by side
+        from mfs import pore_volume as PV
+        import matplotlib.pyplot as plt
+        _ptab = PV.table(comp)
+        if _ptab:
+            st.markdown("**Pore volume from the pore-size distribution** (cumulative sums over the PSD grid; the total is the volume up to "
+                        "the largest width of the PSD (column 'PSD up to'); the PSD chart can be shorter if its max width is lower; micro < 2 nm, meso 2–50 nm)")
+            st.dataframe(pd.DataFrame(_ptab), width="stretch", hide_index=True)
+        _pfig, (_paxl, _paxr) = plt.subplots(1, 2, figsize=(8.0, 3.2))
+        PV.draw_panels(_paxl, _paxr, comp, wmax2, colours=cols_, pkind_label=meth)
+        _pfig.tight_layout()
+        show(_pfig, "PSD_and_pore_volume", pd.concat([pd.DataFrame({"sample": n, "w (nm)": r_["w"], "dV/dw": r_["dVdw"], "V_cum": r_["V_cum"]})
+                                                       for n, r_ in comp]), None, "PSD and pore volume")
         if meth in PSDm.KERNELS:
             with LV.gate("Advanced", globals()):
                 with st.expander("Kernel fit of the isotherm (check the fit quality)"):
