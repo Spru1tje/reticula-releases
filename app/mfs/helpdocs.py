@@ -305,6 +305,7 @@ DOCS["N2 sorption (BET/PSD)"] = _doc(
     N("Plot the isotherms (adsorption filled, desorption open; linear and/or logarithmic p/p₀)."),
     N("Read the BET table: the app's Rouquerol BET next to the value in the file, and the app's value on the file's p/p₀ range. Check the Rouquerol criteria panel."),
     N("Choose a PSD method (DFT kernel fit, HK, SF or BJH) and read the t-plot values."),
+    N("Pore volume: below the PSD plot, the table gives V_total (the cumulative volume over the PSD grid, up to the largest width of the PSD, column 'PSD up to'; the PSD chart can be shorter if its max width is set lower), V_micro below 2 nm and V_meso from 2 to 50 nm, per sample. The figure next to it shows the PSD and the cumulative volume with the total marked. These are sums over the PSD you chose, not a separate measurement."),
     F(r"$\dfrac{1}{v\,[(p_0/p)-1]} = \dfrac{c-1}{v_m\,c}\,\dfrac{p}{p_0} + \dfrac{1}{v_m\,c}$"),
     P("v is the adsorbed quantity, v_m the monolayer capacity and c a constant; the straight-line fit over a p/p₀ window gives v_m, from which the area follows."),
     H("What is checked"),
