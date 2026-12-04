@@ -11,4 +11,6 @@
 - De volledige anisotrope U en de atoompositie zijn bij een slechte startschatting niet herstelbaar binnen tolerantie.
 - De standaardmethode blijft "Rietveld (structure known)" zonder atoomverfijning.
 - MOF-801 (4–50° 2θ): ADP-U's van alle 15 posities zijn niet bepaald; de UI toont een waarschuwing.
-- Deze release bevat niet de PXRD-fasebepaling met eigen CIF-bibliotheek van de 2.26.0 op de remote.
+
+## Gecombineerd met 2.26.0 (remote)
+- De PXRD-fasebepaling met eigen CIF-bibliotheek uit 2.26.0 is hierin opgenomen (zie RELEASE_NOTES_v2.26.0.md).

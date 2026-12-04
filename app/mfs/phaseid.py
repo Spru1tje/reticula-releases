@@ -28,7 +28,15 @@ def library() -> list[dict]:
         return []
     for e in idx:
         e["path"] = os.path.normpath(os.path.join(LIB_DIR, e["file"]))
-    return [e for e in idx if os.path.exists(e["path"])]
+    bundled = [e for e in idx if os.path.exists(e["path"])]
+    # v2.26: the user's own CIF library (mfs/phaseid_lib.py) is merged in; a broken user entry never stops the bundled library
+    try:
+        from mfs import phaseid_lib as _UL
+        names = {e["name"] for e in bundled}
+        bundled += [e for e in _UL.user_entries() if e["name"] not in names]
+    except Exception:
+        pass
+    return bundled
 
 
 def exp_peaks(x, y, min_prom: float = 0.02, max_peaks: int = 60):

@@ -567,6 +567,9 @@ def _rietveld_ui(raws, lo, hi, ref_mode="", subst=""):
     dflt = [k for k in bundled if ("801" in k and "801" in ref_mode) or ("UiO" in k and "UiO" in ref_mode)]
     pick = c2.multiselect("Phases in the sample", list(bundled), default=dflt, key="rv_phases",
                           help="Choose every crystalline phase that is present. A missing phase shows up as extra peaks in the difference curve.")
+    from mfs.pages import phaseid_ui as PUI   # v2.26: phase identification submodule (library, identify, figure)
+    from mfs import phaseid_lib as PLIB
+    PUI.render(raws, nm, PLIB.user_lib_dir())
     with box.expander("🔎 Don't know the phases? Identify them automatically", expanded=False):
         st.caption(f"Compares the peaks of the pattern with {len(_lib)} reference structures (MOFs, oxides, standards, minerals; COD) – with a small search over the cell size and "
                    "the zero shift – and proposes the phases. The refinement afterwards decides.")
