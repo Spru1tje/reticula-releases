@@ -1,4 +1,6 @@
-## 2.26.0 — 2026-12-03 (release: zetasizer-figuur en porositeit)
+## 2.26.1 — 2026-12-05 (release: zetasizer-figuur, porositeit en Rietveld-structuur)
+
+- **Let op**: deze release is gebaseerd op 2.25.0 en bevat niet de PXRD-fasebepaling met eigen CIF-bibliotheek die in de 2.26.0 op de remote staat. Die twee zijn niet samengevoegd.
 
 - **Zetagrafiek**: runs per monster, waarde-labels, foutbalken en staafbreedte instelbaar; het ± op de staven volgt de SD-tick.
 - **Zetasizer, runs-selectie**: monsters met een chart-label (bv. ZrO$_2$) krijgen hun runs ook bij de standaardselectie.
