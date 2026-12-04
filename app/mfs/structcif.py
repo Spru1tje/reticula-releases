@@ -69,13 +69,21 @@ def write_cif(phase_res: dict, model, name: str = "refined", radiation_wavelengt
         if op not in seen:
             seen.add(op)
             L.append(f"'{op}'")
+    aniso = [a for a in st["atoms"] if a.get("U_cif")]
     L += ["", "loop_", "_atom_site_label", "_atom_site_type_symbol", "_atom_site_fract_x", "_atom_site_fract_y", "_atom_site_fract_z", "_atom_site_U_iso_or_equiv",
-          "_atom_site_occupancy", "_atom_site_symmetry_multiplicity"]
+          "_atom_site_occupancy", "_atom_site_symmetry_multiplicity"] + (["_atom_site_adp_type"] if aniso else [])
     for a in st["atoms"]:
         el = a["element"].split("/")[0]
-        u = a["B"] / (8 * math.pi ** 2)
+        u = a["B"] / (8 * math.pi ** 2)                    # U_iso, or U_eq = trace(U_cart)/3 for an anisotropic site
         ue = (a["B_esd"] / (8 * math.pi ** 2)) if a.get("B_esd") else None
-        L.append(f"{a['label']} {el} {fmt_esd(a['x'], a['x_esd'])} {fmt_esd(a['y'], a['y_esd'])} {fmt_esd(a['z'], a['z_esd'])} {fmt_esd(u, ue)} {a['occupancy']:.4f} {a['n_equivalent']}")
+        L.append(f"{a['label']} {el} {fmt_esd(a['x'], a['x_esd'])} {fmt_esd(a['y'], a['y_esd'])} {fmt_esd(a['z'], a['z_esd'])} {fmt_esd(u, ue)} {a['occupancy']:.4f} {a['n_equivalent']}"
+                 + ((" Uani" if a.get("U_cif") else " Uiso") if aniso else ""))
+    if aniso:                                               # v2.25.x: U^ij in the CIF convention exp(-2π² Σ U^ij a*_i a*_j h_i h_j)
+        labs = ("11", "22", "33", "12", "13", "23")
+        L += ["", "loop_", "_atom_site_aniso_label"] + [f"_atom_site_aniso_U_{k}" for k in labs]
+        for a in aniso:
+            e = a.get("U_cif_esd") or {}
+            L.append(a["label"] + " " + " ".join(fmt_esd(a["U_cif"][k], e.get(k) if e.get(k) else None) for k in labs))
     if st.get("bonds"):
         L += ["", "loop_", "_geom_bond_atom_site_label_1", "_geom_bond_atom_site_label_2", "_geom_bond_distance"]
         for b in sorted(st["bonds"], key=lambda b: (b["atom1"], b["distance"])):

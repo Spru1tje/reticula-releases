@@ -9,7 +9,8 @@ How it works
     (hundreds, not tens of thousands) - a structure-factor evaluation takes milliseconds;
   * each atom has its own isotropic displacement parameter B (grouped by element by default) and optional occupancy;
   * soft distance restraints from the starting geometry keep molecular fragments (linkers) chemically sensible when the data cannot decide.
-Not included: anisotropic displacement, rigid bodies, magnetic scattering, anomalous dispersion."""
+Not included: rigid bodies, magnetic scattering.
+v2.25.x: optional anisotropic displacement per site (f2(..., Ustar=...)) and anomalous f′/f″ (f2(..., anom=...))."""
 from __future__ import annotations
 
 
@@ -141,6 +142,8 @@ class StructureModel:
             self.basis[r] = vt[rank:].T                      # 3 x d
             self.site_sym_order = getattr(self, "site_sym_order", {})
             self.site_sym_order[r] = len(Rs)
+            self.site_sym_ops = getattr(self, "site_sym_ops", {})
+            self.site_sym_ops[r] = [np.array(R_, float) for R_ in Rs] or [np.eye(3)]   # v2.25.x: for the ADP constraints
 
     def _same_species(self, a, b):
         ea = sorted((self.atom_el[i], round(self.atom_occ[i], 4)) for i in np.nonzero(self.atom_site == a)[0])
@@ -148,7 +151,31 @@ class StructureModel:
         return ea == eb
 
     # ------------------------------------------------------------------------------------------------ parameters
+    def _fix_floating_origin(self):
+        """v2.25.x: in a polar space group (incl. P1) a common shift of all atoms along a polar direction does not change the
+        intensities, so the refinement would be singular. The polar directions (vectors invariant under every rotation) are removed
+        from the shift basis of the heaviest representative site, which fixes the origin (standard practice). Centrosymmetric and
+        other non-polar groups are unchanged."""
+        from pymatgen.core import Element
+        M = np.vstack([R - np.eye(3) for R in self.rotations])
+        _, sv, vt = np.linalg.svd(M)
+        polar = vt[int(np.sum(sv > 1e-6)):]                       # rows: orthonormal polar directions (fractional)
+        self.polar_dirs = polar
+        if len(polar) == 0:
+            return
+        def zmax(r):
+            return max(Element(self.atom_el[i]).Z for i in np.nonzero(self.atom_site == r)[0])
+        r0 = max(self.reps, key=lambda r: (zmax(r), -r))
+        B = self.basis[r0]
+        if B.shape[1] == 0:
+            return
+        Q = B - polar.T @ (polar @ B)                             # remove the polar components
+        u, sv2, _ = np.linalg.svd(Q, full_matrices=False)
+        self.basis[r0] = u[:, :int(np.sum(sv2 > 1e-8))]
+        self.origin_fixed_site = r0
+
     def _build_parameters(self):
+        self._fix_floating_origin()
         self.pos_params = []              # (rep site, basis column)
         for r in self.reps:
             for c in range(self.basis[r].shape[1]):
@@ -199,20 +226,35 @@ class StructureModel:
         uk, first, inv, cnt = np.unique(best, return_index=True, return_inverse=True, return_counts=True)
         return inv, h[first].astype(float), cnt
 
-    def f2(self, hkl_reps: np.ndarray, s2: np.ndarray, p_pos: np.ndarray | None, B_atoms: np.ndarray, occ: np.ndarray | None = None) -> np.ndarray:
-        """|F|² of the class representatives (X-ray, real scattering factors) for positions p_pos, per-atom B (Å²) and occupancies."""
+    def f2(self, hkl_reps: np.ndarray, s2: np.ndarray, p_pos: np.ndarray | None, B_atoms: np.ndarray, occ: np.ndarray | None = None,
+           Ustar: np.ndarray | None = None, anom: dict | None = None) -> np.ndarray:
+        """|F|² of the class representatives (X-ray, real scattering factors) for positions p_pos, per-atom B (Å²) and occupancies.
+        v2.25.1: optional Ustar (n_atoms × 3 × 3, dimensionless, from mfs/adp.reciprocal_u): when given, each atom's
+        Debye-Waller factor is exp(-2π² hᵀU*h) (anisotropic) instead of exp(-B s²).
+        v2.25.x: optional anom = {element: (f′, f″)} (mfs/anomalous.py): the scattering factor becomes f0 + f′ + i f″ and the
+        powder intensity is the Friedel average (|F(h)|² + |F(-h)|²)/2, as in Phase.build."""
         from pymatgen.analysis.diffraction.xrd import ATOMIC_SCATTERING_PARAMS
         from pymatgen.core import Element
         X = self.atom_positions(p_pos)
         occ = self.atom_occ if occ is None else occ
-        fe = np.zeros((len(s2), len(self.elements)))
+        fe = np.zeros((len(s2), len(self.elements)), complex if anom else float)
         for k, e in enumerate(self.elements):
             co = np.asarray(ATOMIC_SCATTERING_PARAMS[e])
             fe[:, k] = Element(e).Z - 41.78214 * s2 * np.sum(co[:, 0] * np.exp(-co[:, 1] * s2[:, None]), axis=1)
-        amp = fe[:, self.atom_el_idx] * occ[None, :] * np.exp(-B_atoms[None, :] * s2[:, None])
+            if anom:
+                fe[:, k] += anom[e][0] + 1j * anom[e][1]
+        if Ustar is None:
+            dw = np.exp(-B_atoms[None, :] * s2[:, None])
+        else:
+            h_ = np.asarray(hkl_reps, float)
+            dw = np.exp(-2.0 * np.pi ** 2 * np.einsum("ni,aij,nj->na", h_, np.asarray(Ustar, float), h_))   # exp(-2π² hᵀU*h), all atoms at once
+        amp = fe[:, self.atom_el_idx] * occ[None, :] * dw
         ph = np.exp(2j * np.pi * (hkl_reps @ X.T))
         F = np.sum(amp * ph, axis=1)
-        return np.abs(F) ** 2
+        if not anom:
+            return np.abs(F) ** 2
+        Fm = np.sum(amp * np.conj(ph), axis=1)          # F(-h): same amplitudes (f′ + i f″ is not conjugated), opposite phases
+        return 0.5 * (np.abs(F) ** 2 + np.abs(Fm) ** 2)
 
     # ------------------------------------------------------------------------------------------------ restraints
     def bond_list(self, lattice: np.ndarray | None = None, tol: float = 0.45, max_unique: int = 4000):

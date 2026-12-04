@@ -19,11 +19,21 @@ def _fmt(v, e, dec=5):
 
 
 def atoms_table(sd: dict) -> pd.DataFrame:
+    """Refined atoms. v2.25.x: with anisotropic ADP the B column is B_eq = 8π²·Ueq and U_eq replaces U_iso; the six U^ij (CIF
+    convention, Å²) are added as columns. Isotropic refinements give the same columns as before."""
+    aniso = any(a.get("U_cif") for a in sd["atoms"])
     rows = []
     for a in sd["atoms"]:
-        rows.append({"atom": a["label"], "element": a["element"], "x": _fmt(a["x"], a["x_esd"]), "y": _fmt(a["y"], a["y_esd"]), "z": _fmt(a["z"], a["z_esd"]),
-                     "B (Å²)": _fmt(a["B"], a.get("B_esd")), "U_iso (Å²)": _fmt(a["B"] / (8 * math.pi ** 2), (a["B_esd"] / (8 * math.pi ** 2)) if a.get("B_esd") else None),
-                     "occupancy": round(a["occupancy"], 3), "atoms in cell": a["n_equivalent"], "free coordinates": a["free_coordinates"]})
+        u_lab = "U_eq (Å²)" if aniso else "U_iso (Å²)"
+        row = {"atom": a["label"], "element": a["element"], "x": _fmt(a["x"], a["x_esd"]), "y": _fmt(a["y"], a["y_esd"]), "z": _fmt(a["z"], a["z_esd"]),
+               ("B_eq (Å²)" if aniso else "B (Å²)"): _fmt(a["B"], a.get("B_esd")),
+               u_lab: _fmt(a["B"] / (8 * math.pi ** 2), (a["B_esd"] / (8 * math.pi ** 2)) if a.get("B_esd") else None)}
+        if aniso:
+            U, E = a.get("U_cif") or {}, a.get("U_cif_esd") or {}
+            for lab in ("11", "22", "33", "12", "13", "23"):
+                row[f"U{lab} (Å²)"] = _fmt(U[lab], E.get(lab)) if lab in U else ""
+        row.update({"occupancy": round(a["occupancy"], 3), "atoms in cell": a["n_equivalent"], "free coordinates": a["free_coordinates"]})
+        rows.append(row)
     return pd.DataFrame(rows)
 
 
@@ -43,9 +53,13 @@ def methods_paragraph(res: dict, phase: dict, version: str, radiation: str) -> s
     return (f"The crystal structure of {phase['name']} was refined from the powder diffraction pattern by the Rietveld method with Reticula {version} "
             f"({radiation}, {res['x'].min():.1f}–{res['x'].max():.1f}° 2θ). The starting model was taken from the crystallographic information file of the phase; "
             f"the space group {sd['spacegroup']} (No. {sd['sg_number']}) was kept and the atom positions were refined within the freedom allowed by the site symmetry, "
-            f"together with one isotropic displacement parameter per element, the lattice parameters, the zero / displacement offset, a Chebyshev background "
+            + ("together with anisotropic displacement parameters per symmetry-independent site (restricted by the site symmetry), "
+               if phase.get("aniso_adp") else "together with one isotropic displacement parameter per element, ")
+            + f"the lattice parameters, the zero / displacement offset, a Chebyshev background "
             f"({res['bg_order']} terms) and a pseudo-Voigt (Thompson–Cox–Hastings) peak profile. Soft restraints on the bond lengths of the starting model were used. "
-            f"The refinement converged with R_wp = {100 * st_['Rwp']:.2f} %, R_p = {100 * st_['Rp']:.2f} %"
+            + (f"Anomalous scattering corrections f′ and f″ at {phase['dispersion_wavelength']:.5f} Å were taken from the tables of Chantler (2000) "
+               "(J. Phys. Chem. Ref. Data 29, 597–1048). " if phase.get("dispersion_wavelength") else "")
+            + f"The refinement converged with R_wp = {100 * st_['Rwp']:.2f} %, R_p = {100 * st_['Rp']:.2f} %"
             + (f", GoF = {math.sqrt(st_['chi2']):.2f}" if res.get("counts") else "") + (f" and R_Bragg = {100 * phase['Rb']:.2f} %" if phase.get("Rb") is not None else "")
             + f". The lattice parameters are a = {_fmt(phase['cell'][0], phase['cell_esd'].get('a'))} Å"
             + (f", c = {_fmt(phase['cell'][2], phase['cell_esd'].get('c'))} Å" if phase["system"] in ("tetragonal", "hexagonal", "orthorhombic", "monoclinic") else "") + ".")
