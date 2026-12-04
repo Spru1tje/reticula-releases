@@ -10,7 +10,13 @@ What it does
   * AUTOMATIC staged refinement with a start-value search for cell scale and peak width, so that nothing has to be set by the user;
   * Le Bail mode (cell + profile with free intensities, no structure needed);
   * Rwp, Rp, Rexp, GoF, Bragg R, estimated standard deviations (Bérar-corrected), weight fractions (Hill & Howard) and size / strain from X, Y.
-Not included (yet, stated in the report): preferred orientation, anomalous-dispersion corrections, anisotropic displacement, atom-position refinement."""
+Not included (yet, stated in the report): preferred orientation, anisotropic peak broadening (size/strain).
+v2.25.x: atom positions (structure mode, floating origin fixed in polar groups), anisotropic ADP per site (Phase.aniso_adp,
+restricted by the site symmetry) and anomalous f′/f″ (Phase.enable_dispersion; Chantler tables via xraydb, Cu Kα values not
+checked against the primary NIST table). ADP and f′/f″ are library functions without UI; the default UI method refines no atoms.
+Recovery checks on synthetic patterns: tests/test_v2253_adp_symmetry.py, tests/test_v2254_positions.py, tests/test_v2250_dispersion.py.
+The synthetic patterns come from the same forward model as the refinement: this checks the refinement chain, it is NOT an
+independent validation against measured data or other software."""
 from __future__ import annotations
 
 import io
@@ -170,6 +176,8 @@ class Phase:
         self.F2 = None
         self.po_axis = None            # (h, k, l) of the preferred-orientation axis (March-Dollase), None = random powder
         self.model = None              # StructureModel (symmetry-aware atoms) when the structure is refined
+        self.anomalous_wavelength = None   # v2.25.1: Å; when set, f′ and f″ enter the structure factors (see mfs/anomalous.py)
+        self.aniso_adp = False             # v2.25.2: anisotropic U per symmetry-independent site (only the components its site symmetry allows)
         self.struct_refine = False
         self._structure = None
         self.bond_arr = None
@@ -233,6 +241,12 @@ class Phase:
         obj.cell_only = True
         return obj
 
+    def enable_dispersion(self, wavelength_A: float):
+        """v2.25.1: include the anomalous corrections f′ and f″ at this wavelength (Å) in the structure factors.
+        The reflection list is rebuilt. Source of f′, f″: the Chantler 2000 tables via xraydb (mfs/anomalous.py)."""
+        self.anomalous_wavelength = float(wavelength_A)
+        self.hkl = None                     # force a rebuild of the reflection list and the structure factors
+
     def enable_structure(self, symprec: float = 0.01, restraint_tol: float = 0.45):
         """Switches the phase to structure refinement (atom positions, displacement parameters): builds the symmetry-aware model and the bond restraints."""
         from mfs.structmodel import StructureModel
@@ -272,17 +286,32 @@ class Phase:
         inv_d2 = np.einsum("ki,ij,kj->k", hk, Gs, hk)
         hk, inv_d2 = hk[inv_d2 <= 1.0 / dmin ** 2], inv_d2[inv_d2 <= 1.0 / dmin ** 2]
         s2 = inv_d2 / 4.0
-        F = np.zeros(len(hk), complex)
-        for sym in sorted(set(self.elems)):
-            sel = np.array([e == sym for e in self.elems])
-            co = np.asarray(ATOMIC_SCATTERING_PARAMS[sym])
-            Z = Element(sym).Z
-            fs = Z - 41.78214 * s2 * np.sum(co[:, 0] * np.exp(-co[:, 1] * s2[:, None]), axis=1)
-            fr, oc = self.frac[sel].T, self.occ[sel]
-            step = max(1, 4_000_000 // max(1, fr.shape[1]))
-            for i0 in range(0, len(hk), step):
-                F[i0:i0 + step] += fs[i0:i0 + step] * (np.exp(2j * np.pi * (hk[i0:i0 + step] @ fr)) @ oc)
-        F2 = np.abs(F) ** 2
+        anom = None
+        if self.anomalous_wavelength:
+            from mfs import anomalous as AN
+            anom = {sym: AN.f1f2(sym, float(self.anomalous_wavelength)) for sym in set(self.elems)}
+
+        def _structure_factor(hh, s2_):
+            Fh = np.zeros(len(hh), complex)
+            for sym in sorted(set(self.elems)):
+                sel = np.array([e == sym for e in self.elems])
+                co = np.asarray(ATOMIC_SCATTERING_PARAMS[sym])
+                Z = Element(sym).Z
+                fs = Z - 41.78214 * s2_ * np.sum(co[:, 0] * np.exp(-co[:, 1] * s2_[:, None]), axis=1)
+                if anom is not None:                          # v2.25.1: f′ + i f″ (same for every reflection)
+                    fs = fs + anom[sym][0] + 1j * anom[sym][1]
+                fr, oc = self.frac[sel].T, self.occ[sel]
+                step = max(1, 4_000_000 // max(1, fr.shape[1]))
+                for i0 in range(0, len(hh), step):
+                    Fh[i0:i0 + step] += fs[i0:i0 + step] * (np.exp(2j * np.pi * (hh[i0:i0 + step] @ fr)) @ oc)
+            return Fh
+
+        F = _structure_factor(hk, s2)
+        if anom is None:
+            F2 = np.abs(F) ** 2
+        else:
+            # anomalous: F(h) and F(-h) differ (Friedel pairs); the powder average over the pair is used
+            F2 = 0.5 * (np.abs(F) ** 2 + np.abs(_structure_factor(-hk, s2)) ** 2)
         key = np.round(inv_d2 * 1e6).astype(np.int64)
         uk, first, inv = np.unique(key, return_index=True, return_inverse=True)
         I0 = np.bincount(inv, weights=2.0 * F2)
@@ -444,8 +473,22 @@ class Refinement:
                 labs = ph.model.labels()
                 for k, (r_, c_) in enumerate(ph.model.pos_params):
                     P[f"sx{i}.{k}"] = _P(f"sx{i}.{k}", 0.0, -lim, lim, False, max(lim / 20, 5e-4), f"{ph.name}: {labs[r_]} shift {c_ + 1}")
-                for el in ph.model.elements:
-                    P[f"sB{i}.{el}"] = _P(f"sB{i}.{el}", 1.0, 0.05, 15.0, False, 0.1, f"{ph.name}: B({el}) (Å²)")
+                if getattr(ph, "aniso_adp", False):
+                    # v2.25.x: per representative site the coefficients of the Cartesian ADP basis allowed by its site symmetry
+                    # (first basis tensor = isotropic direction); start = isotropic U with B = 1 Å²
+                    from mfs import adp as AD
+                    u0 = 1.0 / (8 * np.pi ** 2)
+                    ph.adp_basis = {}
+                    for r_ in ph.model.reps:
+                        Bc = AD.cartesian_adp_basis(AD.allowed_fractional_basis(ph.model.site_sym_ops[r_]), ph.cell0)
+                        ph.adp_basis[r_] = Bc
+                        for k_, E_ in enumerate(Bc):
+                            c0 = float(np.sum(E_ * (u0 * np.eye(3))))
+                            P[f"sU{i}.{r_}.{k_}"] = _P(f"sU{i}.{r_}.{k_}", c0, 0.0 if k_ == 0 else -0.3, 0.5 if k_ == 0 else 0.3, False, 0.003,
+                                                       f"{ph.name}: U({labs[r_]}) component {k_ + 1} (Å²)")
+                else:
+                    for el in ph.model.elements:
+                        P[f"sB{i}.{el}"] = _P(f"sB{i}.{el}", 1.0, 0.05, 15.0, False, 0.1, f"{ph.name}: B({el}) (Å²)")
         # v2.18.2: an instrument profile measured on a standard (e.g. Si SRM 640, LaB6 SRM 660) is FIXED: U, V, W, X, Y keep these values
         self.fixed_profile = bool(self.instrument and self.instrument.get("fixed"))
         self.fix_cell = False                                           # v2.18.2: a standard's cell is known (certificate): not refined when True
@@ -479,7 +522,40 @@ class Refinement:
 
     def _B_atoms(self, i, v):
         ph = self.phases[i]
+        if getattr(ph, "aniso_adp", False):
+            # v2.25.x: B_eq = 8π²·Ueq with Ueq = trace(U_cart)/3 of the site's Cartesian U (rotation invariant)
+            Ur = self.site_U_cart(i, v)
+            return np.array([8 * np.pi ** 2 * float(np.trace(Ur[r_])) / 3.0 for r_ in ph.model.atom_rep_site])
         return np.array([v[f"sB{i}.{e}"] for e in ph.model.atom_el])
+
+    def _adp_names(self, i):
+        """v2.25.x: names of the displacement parameters of phase i: one B per element (sB), or the allowed U components per site (sU)."""
+        ph = self.phases[i]
+        if getattr(ph, "aniso_adp", False):
+            return [f"sU{i}.{r_}.{k_}" for r_ in ph.model.reps for k_ in range(len(ph.adp_basis[r_]))]
+        return [f"sB{i}.{e}" for e in ph.model.elements]
+
+    def site_U_cart(self, i, v=None):
+        """v2.25.x: Cartesian U (Å², frame a ∥ x) of every representative site of phase i: Σ_k c_k E_k over its allowed basis."""
+        v = self._values() if v is None else v
+        ph = self.phases[i]
+        return {r_: sum(v[f"sU{i}.{r_}.{k_}"] * E_ for k_, E_ in enumerate(ph.adp_basis[r_])) for r_ in ph.model.reps}
+
+    def _Ustar_atoms(self, i, v, cell):
+        """v2.25.x: per atom the dimensionless U*: the site's U (current cell), made exactly site-symmetric, then rotated to the
+        equivalent atom with its symmetry operation (U*_atom = R U*_rep Rᵀ). See mfs/adp.py."""
+        from mfs import adp as AD
+        ph = self.phases[i]
+        mdl = ph.model
+        cell = tuple(float(c_) for c_ in cell)
+        Ur = self.site_U_cart(i, v)
+        Us_rep = {r_: AD.symmetrize_ustar(AD.reciprocal_u(Ur[r_], cell), mdl.site_sym_ops[r_]) for r_ in mdl.reps}
+        out = []
+        for a_ in range(mdl.n_atoms):
+            s_ = mdl.atom_site[a_]
+            R_ = mdl.site_op[s_]
+            out.append(R_ @ Us_rep[mdl.site_rep[s_]] @ R_.T)
+        return np.stack(out)
 
     def _class_F2(self, i, v):
         """|F|² of the reflection classes. v2.20: cached on the exact cell, positions and B values (profile-only steps of the
@@ -487,15 +563,25 @@ class Refinement:
         ph = self.phases[i]
         cell = self.cell(i, v)
         pos = self._pos_vec(i, v)
-        Bat = self._B_atoms(i, v)
-        key = (tuple(np.asarray(cell, float).ravel()), tuple(np.asarray(pos, float).ravel()), tuple(np.asarray(Bat, float).ravel()))
+        aniso = bool(getattr(ph, "aniso_adp", False))
+        Bat = None if aniso else self._B_atoms(i, v)
+        Ustar = self._Ustar_atoms(i, v, cell) if aniso else None
+        key = (tuple(np.asarray(cell, float).ravel()), tuple(np.asarray(pos, float).ravel()),
+               tuple(np.asarray(Bat, float).ravel()) if Bat is not None else tuple(np.asarray(Ustar, float).ravel()))
         cache = self.__dict__.setdefault("_f2cache", {})
         hit = cache.get(i)
         if hit is not None and hit[0] == key:
             return hit[1]
         Gs = np.linalg.inv(_cell_metric(cell))
         s2 = np.einsum("ki,ij,kj->k", ph.cls_hkl, Gs, ph.cls_hkl) / 4.0
-        F2 = ph.model.f2(ph.cls_hkl, s2, pos, Bat)
+        anom = None
+        if getattr(ph, "anomalous_wavelength", None):          # v2.25.x: f′/f″ also in structure refinement (same source as Phase.build)
+            from mfs import anomalous as AN
+            anom = {e: AN.f1f2(e, float(ph.anomalous_wavelength)) for e in ph.model.elements}
+        if aniso:
+            F2 = ph.model.f2(ph.cls_hkl, s2, pos, np.zeros(ph.model.atom_positions().shape[0]), Ustar=Ustar, anom=anom)
+        else:
+            F2 = ph.model.f2(ph.cls_hkl, s2, pos, Bat, anom=anom)
         cache[i] = (key, F2)
         return F2
 
@@ -801,7 +887,7 @@ class Refinement:
             po_names = [f"po{i}" for i, ph_ in enumerate(self.phases) if ph_.po_axis is not None]
             struct_ph = [i for i in range(n_ph) if self._struct_mode(i)]
             if struct_ph:
-                bn_ = [f"sB{i}.{e}" for i in struct_ph for e in self.phases[i].model.elements]
+                bn_ = [n_ for i in struct_ph for n_ in self._adp_names(i)]
                 xn_ = [f"sx{i}.{k}" for i in struct_ph for k in range(self.phases[i].model.n_pos)]
                 base_ = off + ["U", "V", "W", "X", "Y"] + cell_names
                 stages.append(("Atomic displacement parameters (B per element)", base_ + bn_, 0.72))
@@ -821,7 +907,7 @@ class Refinement:
             prog(frac, nm)
             self.restraint_sigma = self.restraint_scale * (0.06 if "soft" in nm else (0.025 if ("tight" in nm or "Fine" in nm) else 0.0))
             if "Fine" in nm and any(self._struct_mode(i) for i in range(n_ph)):
-                names = names + [f"sB{i}.{e}" for i in range(n_ph) if self._struct_mode(i) for e in self.phases[i].model.elements] \
+                names = names + [n_ for i in range(n_ph) if self._struct_mode(i) for n_ in self._adp_names(i)] \
                     + [f"sx{i}.{k}" for i in range(n_ph) if self._struct_mode(i) for k in range(self.phases[i].model.n_pos)]
             if nm.startswith("Preferred"):
                 self._po_scan()
@@ -964,7 +1050,7 @@ class Refinement:
             els = [mdl.atom_el[j] for j in np.nonzero(mdl.atom_site == r)[0]]
             e0 = els[0]
             atoms.append({"label": labs[r], "element": "/".join(sorted(set(els))), "x": float(xs[r][0]), "y": float(xs[r][1]), "z": float(xs[r][2]),
-                          "x_esd": float(er[0]), "y_esd": float(er[1]), "z_esd": float(er[2]), "B": float(v[f"sB{i}.{e0}"]), "B_esd": esd.get(f"sB{i}.{e0}"),
+                          "x_esd": float(er[0]), "y_esd": float(er[1]), "z_esd": float(er[2]), "B": (float(v[f"sB{i}.{e0}"]) if not getattr(ph, "aniso_adp", False) else None), "B_esd": esd.get(f"sB{i}.{e0}"), "U_cart": ({lab_: float(self.site_U_cart(i, v)[r][a_, b_]) for lab_, (a_, b_) in (("11", (0, 0)), ("22", (1, 1)), ("33", (2, 2)), ("12", (0, 1)), ("13", (0, 2)), ("23", (1, 2)))} if getattr(ph, "aniso_adp", False) else None),
                           "occupancy": float(mdl.atom_occ[np.nonzero(mdl.atom_site == r)[0][0]]), "n_equivalent": int(np.sum(mdl.site_rep == r)),
                           "site_symmetry_order": int(mdl.site_sym_order[r]), "free_coordinates": len(ks)})
         out = {"spacegroup": mdl.spacegroup, "sg_number": mdl.sg_number, "n_atoms_cell": mdl.n_atoms, "atoms": atoms}
@@ -1045,8 +1131,19 @@ class Refinement:
         for p_ in phases:
             if p_.get("po_r") is not None and (p_["po_r"] < 0.45 or p_["po_r"] > 1.6):
                 n.append(f"{p_['name']}: preferred-orientation r = {p_['po_r']:.2f} is far from 1 – a strong texture; check the sample preparation (back-loading, spinning, capillary).")
-        n.append("Not refined: atom positions, anisotropic broadening, dispersion corrections – results are for phase identification, "
-                 "lattice parameters and weight fractions, not for structure determination.")
+        # v2.25.x: state what was NOT refined in THIS run (atom positions, ADP and dispersion are optional per phase)
+        struct = [i for i in range(len(self.phases)) if self.mode == "rietveld" and self._struct_mode(i)]
+        missing = []
+        if not struct:
+            missing.append("atom positions")
+        if not any(getattr(self.phases[i], "aniso_adp", False) for i in struct):
+            missing.append("anisotropic displacement (ADP)" if struct else "displacement per atom (one overall B per phase)")
+        if not any(getattr(p_, "anomalous_wavelength", None) for p_ in self.phases):
+            missing.append("dispersion corrections (f′, f″)")
+        missing.append("anisotropic peak broadening (size/strain)")
+        tail = (" – results are for phase identification, lattice parameters and weight fractions, not for structure determination."
+                if not struct else ".")
+        n.append("Not refined: " + ", ".join(missing) + tail)
         return n
 
 

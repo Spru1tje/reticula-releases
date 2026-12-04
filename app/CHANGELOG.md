@@ -1,3 +1,11 @@
+## 2.26.0 — 2026-12-03 (release: zetasizer-figuur en porositeit)
+
+- **Zetagrafiek**: runs per monster, waarde-labels, foutbalken en staafbreedte instelbaar; het ± op de staven volgt de SD-tick.
+- **Zetasizer, runs-selectie**: monsters met een chart-label (bv. ZrO$_2$) krijgen hun runs ook bij de standaardselectie.
+- **DLS-figuur**: de toggles Z-average / PDI / ζ / SD zijn gecontroleerd; bij een bestand zonder grootteverdeling krijg je een melding.
+- **N2-pagina (porositeit)**: porievolume als getal uit de porieverdeling (V_total, V_micro <2 nm, V_meso 2–50 nm) en de PSD naast het cumulatieve porievolume.
+- **Rietveld (structuur)**: dispersiecorrectie f′/f″ (Chantler-waarden via xraydb, niet tegen de primaire NIST-tabel gecontroleerd); anisotrope ADP per equivalent atoom, beperkt tot de site-symmetrie; atoompositie in de verfijning. Gevalideerd met synthetische patronen uit hetzelfde forward model (geen onafhankelijke validatie). Niet herstelbaar binnen tolerantie: de volledige anisotrope U bij een slechte startschatting. De standaardmethode blijft "Rietveld (structure known)" zonder atoomverfijning. Op MOF-801 (4–50° 2θ) zijn de ADP-U's van alle 15 posities niet bepaald; de UI toont daar een waarschuwing.
+
 ## 2.25.0 — 2026-12-01 (release: goedgekeurde branches samengevoegd)
 
 - **Zetasizer (DLS/ZETA)**: runs uit een DTS-bestand kunnen per sample worden toegewezen; standaard blijven runs van één bestand bij elkaar. Meerdere zeta-DTS-bestanden kunnen in één grafiek. Nieuwe zetagrafiek (zeta_plot.py) met spreiding tussen runs als foutbalk.
