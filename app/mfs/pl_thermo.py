@@ -152,6 +152,13 @@ def ratio_block(t_order, T, rng, norm, counts_default, g, METHODS, brush_picker,
     wb = "none" if (plan_ is not None and plan_.get("method") not in (None, "none")) else "linear"
     I1w, I2w, Dw, sDw = QA.window_ratio(spec, w1, w2, wb)
     win_ok = bool(np.all(I1w > 0) and np.all(I2w > 0))
+    if not win_ok and wb == "linear":
+        # v2.26 fix: with Background = None the window line through the window ends can make a band integral zero or negative and
+        # the thermometry tab stopped. Without a background plan the raw counts above zero are integrated instead (no subtraction).
+        wb = "none"
+        I1w, I2w, Dw, sDw = QA.window_ratio(spec, w1, w2, wb)
+        win_ok = bool(np.all(I1w > 0) and np.all(I2w > 0))
+        st.info("No background removed (Background = None): the band areas are the raw counts above zero in the windows.")
     win_alts = []
     for f_, lab_ in ((-0.15, "windows 15 % narrower"), (0.15, "windows 15 % wider")):
         ww1 = (w1[0] - f_ * (w1[1] - w1[0]) / 2, w1[1] + f_ * (w1[1] - w1[0]) / 2)
