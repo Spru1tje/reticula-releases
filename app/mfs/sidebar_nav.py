@@ -116,7 +116,19 @@ def render(pages_in_nav: list[str]) -> str:
     dark = st.sidebar.toggle("Dark theme", key="rt_dark", value=st.session_state.get("rt_dark", True))   # v2.20: dark by default
     if dark and _streamlit_theme_is_dark():
         st.markdown(DARK_CSS, unsafe_allow_html=True)
+    elif not _streamlit_theme_is_dark():
+        st.markdown(LIGHT_CSS, unsafe_allow_html=True)
     return current
+
+LIGHT_CSS = """
+<style>
+/* light theme (Reticula 2.24.3): secondary buttons and labels get dark text (#1F2937, 14.68:1 on white, AA).
+   The primary colour (#8FC5E3) stays as configured; the dark theme is not touched by this block. */
+[data-testid="stMain"] [data-testid="stBaseButton-secondary"], [data-testid="stMain"] button[kind="secondary"] { color:#1F2937 !important; }
+[data-testid="stMain"] [data-testid="stBaseButton-secondary"] p, [data-testid="stMain"] button[kind="secondary"] p { color:#1F2937 !important; }
+[data-testid="stMain"] label, [data-testid="stMain"] [data-testid="stWidgetLabel"] p, [data-testid="stMain"] [data-testid="stCaptionContainer"] p { color:#1F2937 !important; }
+</style>
+"""
 
 DARK_CSS = """
 <style>
