@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - "app/mfs/sidebar_nav.py"
+      - "app/assets/nav_icons/**"
       - "app/tests/test_reticon_sidebar_visual.py"
       - "app/tests/golden/sidebar_visual/**"
       - ".github/workflows/sidebar-visual.yml"
