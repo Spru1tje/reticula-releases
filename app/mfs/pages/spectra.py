@@ -681,6 +681,24 @@ def _rietveld_ui(raws, lo, hi, ref_mode="", subst=""):
             for nm_, _src in phases_src:
                 po_txt[nm_] = st.text_input(f"Axis of {nm_}", "", key=f"rv_po|{nm_}")
 
+    disp_on, aniso_on = False, False
+    if LV.at_least("Advanced") and not mode_l.startswith("Le Bail"):
+        with box.expander("🧪 Structure model: anomalous dispersion and anisotropic displacement", expanded=False):
+            disp_on = st.checkbox("Anomalous dispersion f′, f″", False, key="rv_disp",
+                                  help="Adds the anomalous scattering corrections f′ and f″ of every element to the structure factors, at the Kα1 "
+                                       "wavelength of the chosen radiation (tables of Chantler 2000, J. Phys. Chem. Ref. Data 29, 597; read with xraydb). "
+                                       "Most useful for heavy elements and for a radiation near an absorption edge (e.g. Fe, Co with Cu Kα). "
+                                       "The Cu Kα values have not been checked against the primary NIST table.")
+            aniso_on = st.checkbox("Anisotropic displacement (ADP) per site", False, key="rv_aniso",
+                                   disabled=not mode_l.startswith("Rietveld + refine"),
+                                   help="Only with 'Rietveld + refine the atoms'. Each symmetry-independent site gets its own displacement tensor U, "
+                                        "restricted to the components its site symmetry allows (cubic sites stay isotropic); the CIF gets an "
+                                        "_atom_site_aniso loop. Powder data determine U only with high-angle data (2θ up to 100–120° with Cu) and good "
+                                        "counting statistics; otherwise keep one isotropic B per element. It adds up to six parameters per site, so the refinement "
+                                        "takes longer (more parameters per site).")
+            st.caption("Both are off by default. Results with ADP report B_eq = 8π²·U_eq and the six U^ij (CIF convention) with their esd. "
+                       "When the data do not determine U (not positive definite, or esd larger than the value) the notes say so: then switch ADP off.")
+
     def _axis(txt):
         try:
             v = [int(float(x)) for x in txt.replace(",", " ").split()]
@@ -717,7 +735,8 @@ def _rietveld_ui(raws, lo, hi, ref_mode="", subst=""):
                 ph_.po_axis = _axis(po_txt.get(name, ""))
             res = RV.quick_refine(x, y, ph, rad, "lebail" if mode_l.startswith("Le Bail") else "rietveld", tt_range=rng, bg_order=bgo,
                                   mono_2theta=mono, offset={"s": "displacement", "z": "zero", "b": "both"}[offm[0]], progress=_rv_progress(bar),
-                                  refine_structure=mode_l.startswith("Rietveld + refine"), restraint_scale=rscale, instrument=inst_fix, glass_bg=glass_on, bg_pattern=bg_pat)
+                                  refine_structure=mode_l.startswith("Rietveld + refine"), restraint_scale=rscale, instrument=inst_fix, glass_bg=glass_on, bg_pattern=bg_pat,
+                                  aniso_adp=aniso_on and mode_l.startswith("Rietveld + refine"), dispersion=disp_on and not mode_l.startswith("Le Bail"))
             res["profile_fixed"] = bool(inst_fix)
             res["_phase_objs"] = ph                        # v2.18.4: for the 3D view, the CIF and the reflection list of any refinement
             store[nm] = res

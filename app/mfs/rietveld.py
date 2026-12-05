@@ -1147,9 +1147,10 @@ class Refinement:
         return n
 
 
-def quick_refine(x, y, cifs, radiation="Cu Kα1", mode="rietveld", tt_range=None, bg_order=6, progress=None, mono_2theta=0.0, names=None, offset="displacement", po_axes=None, refine_structure=False, restraint_scale=1.0, instrument=None, glass_bg=True, bg_pattern=None):
+def quick_refine(x, y, cifs, radiation="Cu Kα1", mode="rietveld", tt_range=None, bg_order=6, progress=None, mono_2theta=0.0, names=None, offset="displacement", po_axes=None, refine_structure=False, restraint_scale=1.0, instrument=None, glass_bg=True, bg_pattern=None, aniso_adp=False, dispersion=False):
     """One call: cifs = list of CIF paths / bytes (or Phase objects). Returns the result dict of Refinement.run().
-    instrument: {"U", "V", "W", "X", "Y", "fixed": True} keeps a measured instrument profile fixed (see instrument_profile_from_standard)."""
+    instrument: {"U", "V", "W", "X", "Y", "fixed": True} keeps a measured instrument profile fixed (see instrument_profile_from_standard).
+    aniso_adp: anisotropic U per site (with refine_structure). dispersion: f′, f″ (Chantler via xraydb) at the radiation's Kα1 wavelength."""
     x = np.asarray(x, float)
     y = np.asarray(y, float)
     if tt_range:
@@ -1160,6 +1161,11 @@ def quick_refine(x, y, cifs, radiation="Cu Kα1", mode="rietveld", tt_range=None
         for ph_ in phases:
             if ph_.model is None:
                 ph_.enable_structure()
+            ph_.aniso_adp = bool(aniso_adp)                 # v2.25.x: anisotropic U per site (only with structure refinement)
+    if dispersion and mode == "rietveld":                    # v2.25.x: f′, f″ at the first (Kα1) wavelength of the radiation
+        lam = (RADIATION[radiation] if isinstance(radiation, str) else list(radiation))[0][0]
+        for ph_ in phases:
+            ph_.enable_dispersion(lam)
     for k, ax_ in enumerate(po_axes or []):
         if ax_ is not None and k < len(phases):
             phases[k].po_axis = tuple(int(v) for v in ax_)
