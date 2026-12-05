@@ -57,3 +57,17 @@ def test_eol_kind():
     assert P._eol_kind("a\nb\n") == "lf"
     assert P._eol_kind("a\r\nb\n") == "mixed"
     assert P._eol_kind("") == "lf"
+
+
+def test_new_branch_range_is_only_the_commits_no_remote_has(repo, monkeypatch):
+    """A new branch on top of a commit that is already on a remote: only the new commit is checked, not the older history."""
+    import io
+    _commit(repo, "old.txt", b"old\r\n", "already on the remote")
+    old = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
+    _git(repo, "update-ref", "refs/remotes/origin/main", old)
+    _commit(repo, "new.txt", b"new\n", "new work")
+    new = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
+    monkeypatch.setattr(sys, "stdin", io.StringIO(f"refs/heads/x {new} refs/heads/x {'0' * 40}\n"))
+    ranges = P._ranges_from_stdin()
+    assert ranges == [f"{new}^..{new}"], ranges
+    assert P.check(ranges) == []

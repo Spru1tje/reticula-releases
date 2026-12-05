@@ -43,9 +43,11 @@ def _ranges_from_stdin():
         local, remote = parts[1], parts[3]
         if remote != ZERO:
             ranges.append(f"{remote}..{local}")
-        else:                                          # a new branch: everything not yet on origin
-            rc, base = _git(["merge-base", local, "origin/HEAD"])
-            ranges.append(f"{base.strip() or local + '~1'}..{local}" if rc == 0 else f"{local}~1..{local}")
+        else:                                          # a new branch: only the commits that no remote branch has yet
+            rc, out = _git(["rev-list", "--reverse", local, "--not", "--remotes"])
+            new = [c for c in out.split() if c]
+            if rc == 0 and new:
+                ranges.append(f"{new[0]}^..{local}")  # from the parent of the oldest new commit to the tip
     return ranges
 
 
