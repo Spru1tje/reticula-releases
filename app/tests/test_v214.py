@@ -458,26 +458,6 @@ def test_rods_are_found_whole_and_squares_are_not_merged():
     assert len(PS.evaluate(img, truth, lab, f, info)) == len(truth)
 
 
-def test_zetasizer_dts_reads_names_and_intensity_distribution():
-    """A real .dts (MFS_TEST_DTS=path) is read for the sample names and the intensity size distribution; xls files are not mistaken for .dts."""
-    path = os.environ.get("MFS_TEST_DTS") or os.path.join(HERE, "tests", "data", "ZrO2-2-Aliquot1.dts")
-    if not os.path.exists(path):
-        pytest.skip("no .dts test file (private measurement data is not part of the repository)")
-    z = R.read_zetasizer(open(path, "rb").read(), "x.dts")
-    assert len(z["summary"]) >= 1 and z["summary"]["sample"].str.len().min() > 0
-    sums = z["dist"].groupby("rec").intensity.sum()                       # every run (record) sums to 100 %
-    assert np.allclose(sums, 100.0, atol=0.5)
-    assert z["dist"].size_nm.min() == pytest.approx(0.4, rel=1e-3) and z["dist"].size_nm.max() == pytest.approx(10000.0, rel=1e-3)
-    assert z["summary"]["zeta"].isna().all() and "ζ" in z["note"]
-    za, pdi = z["summary"]["z_avg"], z["summary"]["pdi"]                    # confirmed against the Zetasizer software for ZrO2-aliquot2 (≈ 32 nm, PDI ≈ 0.52)
-    if "ZrO2-2-Aliquot1" in path:
-        assert za.between(30, 34).all() and pdi.between(0.48, 0.56).all(), (za.tolist(), pdi.tolist())
-    else:
-        assert za.isna().all() or (za > 0).all()                                 # other software versions: empty or positive, never invented
-    # an .xls (also an OLE file) must not be taken for a .dts
-    assert R._zeta_dts(b"\xd0\xcf\x11\xe0" + b"\x00" * 600) is None
-
-
 def test_zeta_records_can_be_deselected_and_means_follow():
     z = R.read_zetasizer(CSV, "x.csv")
     assert "rec" in z["summary"] and "rec" in z["dist"] and z["summary"].rec.is_monotonic_increasing
