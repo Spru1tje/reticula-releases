@@ -1,3 +1,13 @@
+## 2.26.2 — 2026-12-05 (release: ADP/dispersie in de PXRD-pagina, N2-export, QA-controles, tooling)
+
+- **Rietveld (PXRD-pagina)**: anisotrope ADP en dispersie f′/f″ zijn aan te zetten in de expander; standaard uit, dus de uitkomst verandert niet.
+- **N2-pagina**: PSD-keuze (methode, breedte, V_total/V_micro) in de export; runs en toggles worden per project bewaard.
+- **Tooling**: pre-push-controle (alleen nieuwe commits), reviewhulp, versie- en Windows-controles.
+- **QA**: contrastcontrole voor het lichte thema; TEM-helptekst bijgewerkt.
+- **Verwijderd**: test_zetasizer_dts_reads_names_and_intensity_distribution (controleerde een privé meetbestand) uit test_v214.py.
+- **Beperking**: op het MOF-801-voorbeeld (4–50° 2θ) is de B per element onderbepaald; de GSAS-II-validatie komt niet overeen; er is op dit dataset geen fysisch betrouwbare ADP-schatting. Gebruik de isotrope B alleen met data tot hogere hoek en met een compleet model.
+- De standaardmethode blijft "Rietveld (structure known)" zonder atoomverfijning.
+
 ## 2.26.1 — 2026-12-05 (release: zetasizer-figuur, porositeit en Rietveld-structuur)
 
 
