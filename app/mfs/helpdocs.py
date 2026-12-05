@@ -248,7 +248,7 @@ DOCS["TEM particle sizing (v2.21)"] = _doc(
            "Equivalent diameter: the diameter of a circle with the same area.",
            "Voronoi cell: the area of the image that lies closer to one particle centre than to any other."),
     H("The modes"),
-    B("Automatic (default, 'spheres'): round particles are fitted with a circle on their real edge. Touching and overlapping spheres are split. "
+    B("Automatic (default, 'auto'): round particles are fitted with a circle on their real edge. Touching and overlapping spheres are split. "
       "On the test images this gives 209.4 nm against 209 nm manual."),
     B("Outline only: the thresholded outline of every object. Fast (0.3 s on a 370 × 282 px image). On the same test images it gives 218.5 nm (+4.5 %). "
       "On a dense synthetic network of known spheres it underestimates by about 38 %, so use it only for non-round particles."),
@@ -276,16 +276,18 @@ DOCS["TEM particle sizing (v2.21)"] = _doc(
       "The rule removes the large clumps; chains of rods that are still connected can remain.", 0.3),
     I("tem_fig_rod_table.png", "Figure 4. Median length and width for the nine micrographs of the archive, each with its own scale. "
       "On the 100 and 200 nm series the particles are clusters of spheres; those values are not single-particle sizes.", 0.3),
+    B("Exclusion circles (rods expander): click the centre of an area, for example empty film, pick a radius and add it. Objects whose centre lies inside a circle are not counted. 'Clear all' removes the circles."),
+    B("Smallest object to count (nm²) in the rods expander: objects smaller than this are not counted; 0 means no limit."),
     H("Agglomerate tagger (learned)"),
     P("You can tag objects yourself: click an object on the overlay and mark it 'agglomerate' or 'rod / particle'. The model is refitted on all tags "
       "and then recounts the whole picture, so agglomerates that resemble your tags are also left out. "
-      "The tags are stored per object (its measured features), so tags from several micrographs are combined."),
+      "The tags are stored per object (its measured features), and tags are kept per sample: a new sample starts without the tags of the previous one."),
     I("tem_fig_tagger.png", "Figure 5. The tagging loop. The model is a logistic regression on six measured features "
       "(area, length, width, aspect, solidity, relative area) with an L2 penalty.", 0.22),
     B("The learned model is used only with at least 20 tags of each kind. Below that, the fixed rule above is used."),
     B("Its quality is shown as five-fold cross-validated accuracy and balanced accuracy on your tags, with the coefficients per feature."),
     B("A refit takes a few milliseconds; the segmentation is cached, so a click takes about 0.03 s on the test image."),
-    K("Not yet on the TEM page: the tagger is a module and is not yet placed on the TEM page. Its first real use, on the rod images, is still to be checked."),
+    K("The tagger is on the TEM page, in the expander 'Agglomerate tag: rods and clumps (first image)'. Its first real use, on the rod images, is still to be checked."),
     H("Limits and what is needed for publication"),
     B("The circle model is checked against one manual sizing of 209 nm on the test images. Sub-20 nm particles have no manual reference yet."),
     B("The precise mode and the rod measurement are not validated against manual sizes. They are experimental."),
