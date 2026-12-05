@@ -7,6 +7,13 @@ name: sidebar-visual
 # commit it only after expert-reviewer approval, with the reason in the commit message.
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "app/mfs/sidebar_nav.py"
+      - "app/tests/test_reticon_sidebar_visual.py"
+      - "app/tests/golden/sidebar_visual/**"
+      - ".github/workflows/sidebar-visual.yml"
   workflow_dispatch:
     inputs:
       update_baseline:
@@ -36,6 +43,9 @@ jobs:
           $paths = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")
           $p = $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
           if ($p) { "Edge: " + (Get-Item $p).VersionInfo.ProductVersion } else { "Edge: not found" }
+      - name: Check baseline provenance (consistency)
+        run: python ../app/tools/check_sidebar_baseline.py
+        continue-on-error: true
       - name: Visual sidebar test
         env:
           RETICON_VISUAL: "1"
