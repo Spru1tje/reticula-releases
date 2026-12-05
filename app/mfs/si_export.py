@@ -8,7 +8,9 @@ COLS = [("sample", "Sample"), ("framework", "Framework"), ("metal", "Metal"), ("
         ("methods", "Methods (consensus)"), ("L_range", "L range (methods)"),
         ("W200", "TGA W(200 °C) (%)"), ("W_plateau", "TGA W(plateau) (%)"), ("W_end", "TGA residue (%)"),
         ("icp_Zr", "ICP Zr (wt%)"), ("icp_Hf", "ICP Hf (wt%)"), ("nmr_ratio", "¹H NMR cap : linker"),
-        ("S_BET", "S_BET (m² g⁻¹)"), ("V_total", "V_total (cm³ g⁻¹)"), ("V_micro", "V_micro t-plot (cm³ g⁻¹)")]
+        ("S_BET", "S_BET (m² g⁻¹)"), ("V_total", "V_total (cm³ g⁻¹)"), ("V_micro", "V_micro t-plot (cm³ g⁻¹)"),
+        ("psd_method", "PSD method"), ("psd_wmax", "PSD max width (nm)"), ("PSD_V_total", "V_total from PSD (cm³ g⁻¹)"),
+        ("PSD_V_micro", "V_micro from PSD <2 nm (cm³ g⁻¹)")]
 
 
 def defect_rows(store: dict):
@@ -22,12 +24,14 @@ def defect_rows(store: dict):
         t = (sec.get("tga") or {}).get("values", {}); i = (sec.get("icp") or {}).get("values", {})
         n = (sec.get("nmr") or {}).get("values", {}); s = (sec.get("n2") or {}).get("values", {})
         ratio = next((v for k, v in n.items() if k.startswith("ratio ") and v is not None), None)
+        p = (sec.get("n2_psd") or {}).get("values", {})            # the PSD the volumes came from (method, width, volumes)
         rows.append({"sample": rec.get("name", sid), "framework": d.get("framework"), "metal": d.get("metal"),
                      "L": d.get("L"), "x": d.get("x"), "m": d.get("m"), "OS": d.get("OS"), "M": d.get("M"),
                      "formula": d.get("formula"), "methods": d.get("methods"), "L_range": d.get("L_range"),
                      "W200": t.get("W200"), "W_plateau": t.get("W_plateau"), "W_end": t.get("W_end"),
                      "icp_Zr": i.get("Zr_wt"), "icp_Hf": i.get("Hf_wt"), "nmr_ratio": ratio,
-                     "S_BET": s.get("S_BET"), "V_total": s.get("V_total"), "V_micro": s.get("V_micro")})
+                     "S_BET": s.get("S_BET"), "V_total": s.get("V_total"), "V_micro": s.get("V_micro"),
+                     "psd_method": p.get("method"), "psd_wmax": p.get("wmax"), "PSD_V_total": p.get("V_total"), "PSD_V_micro": p.get("V_micro")})
     df = pd.DataFrame(rows, columns=[c for c, _ in COLS])
     return df.rename(columns=dict(COLS))
 

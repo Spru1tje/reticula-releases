@@ -279,6 +279,13 @@ def page_sorption():
             ax.set_ylabel("d$V$/d$w$ (cm$^3$ g$^{-1}$ nm$^{-1}$)" if pkind == "dV/dw" else "Cumulative pore volume (cm$^3$ g$^{-1}$)")
             ax.legend(frameon=False, title=comp[0][1]["method"].split(" (")[0], title_fontsize=FONT - 2, fontsize=FONT - 2)
         fig, ax = newfig(); draw_cpsd(ax)
+        # v2.26.2: record which PSD the pore volumes come from, so the SI export can cite the method and width
+        from mfs import pore_volume as _PVX
+        for _n, _r in comp:
+            _v = _PVX.volumes(_r)
+            if _v is not None:
+                store_put(_n, "n2_psd", {"method": _r.get("method"), "wmax": float(wmax2), "V_total": round(_v["V_total"], 3),
+                                         "V_micro": round(_v["V_micro"], 3), "V_meso": round(_v["V_meso"], 3)}, "N2 sorption page")
         show(fig, "PSD_computed", pd.concat([pd.DataFrame({"sample": n, "w (nm)": r_["w"], "dV/dw": r_["dVdw"], "V_cum": r_["V_cum"],
                                                             "method": r_["method"]}) for n, r_ in comp]), draw_cpsd, "PSD (computed)", units={"x": "pore_nm"})
         # v2.25.1: the pore volume as numbers (from the PSD grid) and the PSD with its cumulative volume side by side
