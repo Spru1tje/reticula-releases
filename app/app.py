@@ -245,6 +245,11 @@ def save_to_folder(fig, stem, data=None, formats=("png", "tiff", "svg", "pdf"), 
 
 def downloads(fig, stem, data: pd.DataFrame | None = None, key=None, cfg=None):
     stem = safe_name(stem); key = key or stem
+    # v2.26.x: the TEM page sets st.session_state["_tem_export_allowed"] to False while a scale disagrees with its file
+    # metadata and is not confirmed. The flag only applies while the TEM page is the active page; every other page is unaffected.
+    if page == "SEM / TEM / EDX" and not st.session_state.get("_tem_export_allowed", True):
+        st.info("Export is hidden until the scale of this image is confirmed (see the scale check above).")
+        return
     prov = provenance(stem, cfg)
     bar = st.container(border=True, key=f"exportbar_{safe_name(key)}")
     bar.markdown('<div class="rt-sec">⬇️ Export</div>', unsafe_allow_html=True)
