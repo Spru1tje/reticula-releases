@@ -398,6 +398,18 @@ def page_sem():
                 pix, src = float(cal_all), "typed value for all images"
             elif onecal.startswith("apply") and pix0:
                 pix, src = pix0, "first image's calibration (batch)"
+            # v2.26.x: scale check before the figure export (TEM). Blocks a scale that disagrees with the file's metadata by
+            # more than 2 % until the user confirms it. The shared export code is not changed; this is only the TEM page.
+            from mfs import semcal as _SCG
+            _ok_s, _msg_s = _SCG.tem_export_allowed({"nm_per_px": pix}, m.get("pixel_nm"),
+                                                    confirmed=bool(st.session_state.get(f"{hk}_scale_ok")))
+            if not _ok_s:
+                st.warning(_msg_s)
+                st.checkbox("I confirm this scale for the figure export", key=f"{hk}_scale_ok",
+                            help="Tick only after checking the scale against the printed bar.")
+            else:
+                st.caption(_msg_s)
+            st.session_state.setdefault("_tem_scale_status", {})[str(f.name)] = bool(_ok_s)
             if pix0 is None and pix:
                 pix0 = pix
             bar = scalebar_controls(hk, pix, m["image"].shape[1], shared)
@@ -418,6 +430,15 @@ def page_sem():
                 + (f"; matched scale bars: {match} on every panel." if match_bar else "."))
     for msg in _stale_bar_notes([f.name for f in files]):
         st.warning("⚠️ " + msg + " Metadata is used by default; choose “scale bar (detected)” in that image's panel to reproduce the printed bar instead.")
+    # v2.26.x: page-wide export gate. The figures and their export buttons are shown only while every scale on this
+    # page is within 2 % of its file metadata, or the user has confirmed the scale. show() in app.py is unchanged.
+    _status = st.session_state.get("_tem_scale_status", {})
+    _gate_ok = bool(allims) and all(bool(_status.get(str(im.get("file")), False)) for im in allims)
+    st.session_state["_tem_export_allowed"] = bool(_gate_ok)
+    if not _gate_ok:
+        st.warning("The figures and export buttons are hidden until the scale of each image agrees with its file metadata "
+                   "(within 2 %) or is confirmed in that image's panel.")
+        return
     if ims:
         sem_panel_fig(ims)
     sem_particles(allims)
