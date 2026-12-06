@@ -1,3 +1,11 @@
+## 2.26.3 — 2026-12-06 (release: TEM-schaalcontrole, export-blokkade, PXRD-waarschuwing, QA)
+
+- **TEM**: schaalcontrole op de TEM-pagina. Bij een afwijking van meer dan 2 % tegen de metadata, zonder bevestiging, worden de figuren en exportknoppen op die pagina verborgen. Op andere pagina's blijft de export zichtbaar.
+- **TEM, data-guard**: een los controlescript dat faalt als sample_store.json of testdata in een wijziging zit.
+- **Rietveld**: waarschuwing als een B-parameter op zijn grens eindigt.
+- **N2-tabel**: de PSD-breedte wordt in de tabel getoond.
+- **QA**: naamfix in de gebruikersgids ("Customise this figure"); controles op het lichte thema en op Windows-regeleinden.
+
 ## 2.26.2 — 2026-12-05 (release: ADP/dispersie in de PXRD-pagina, N2-export, QA-controles, tooling)
 
 - **Rietveld (PXRD-pagina)**: anisotrope ADP en dispersie f′/f″ zijn aan te zetten in de expander; standaard uit, dus de uitkomst verandert niet.
