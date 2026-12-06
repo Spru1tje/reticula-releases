@@ -291,7 +291,7 @@ def page_sorption():
         # v2.25.1: the pore volume as numbers (from the PSD grid) and the PSD with its cumulative volume side by side
         from mfs import pore_volume as PV
         import matplotlib.pyplot as plt
-        _ptab = PV.table(comp)
+        _ptab = PV.table(comp, max_width=wmax2)
         if _ptab:
             st.markdown("**Pore volume from the pore-size distribution** (cumulative sums over the PSD grid; the total is the volume up to "
                         "the largest width of the PSD (column 'PSD up to'); the PSD chart can be shorter if its max width is lower; micro < 2 nm, meso 2–50 nm)")

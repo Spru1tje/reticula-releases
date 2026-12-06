@@ -28,8 +28,9 @@ def volumes(r, micro_max: float = MICRO_MAX_NM, meso_max: float = MESO_MAX_NM):
     return {"V_total": total, "V_micro": micro, "V_meso": max(upto_meso - micro, 0.0), "w_max": float(w[-1])}
 
 
-def table(comp):
-    """Rows for the page table: one per (sample, method) in `comp` = [(name, psd result), ...]."""
+def table(comp, max_width=None):
+    """Rows for the page table: one per (sample, method) in `comp` = [(name, psd result), ...].
+    max_width: the maximum PSD width the user set on the page (nm); shown so the chosen range is visible next to the volumes."""
     rows = []
     for name, r in comp:
         v = volumes(r)
@@ -37,7 +38,8 @@ def table(comp):
             continue
         rows.append({"sample": name, "method": r.get("method", ""), "V_total (cm³ g⁻¹)": round(v["V_total"], 3),
                      "V_micro < 2 nm (cm³ g⁻¹)": round(v["V_micro"], 3), "V_meso 2–50 nm (cm³ g⁻¹)": round(v["V_meso"], 3),
-                     "PSD up to (nm)": round(v["w_max"], 2)})
+                     "PSD up to (nm)": round(v["w_max"], 2),
+                     "PSD max width set (nm)": None if max_width is None else round(float(max_width), 2)})
     return rows
 
 
