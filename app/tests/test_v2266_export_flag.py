@@ -16,8 +16,13 @@ HK = "sem_" + hashlib.md5(b"SampleA_SEM.tif").hexdigest()[:8]
 HK_KEY = "sem_13d11d4e"
 
 
+# The shape-template "save" button (ps_tpl_save) is not a figure export; it is excluded explicitly.
+_NOT_EXPORT = {"ps_tpl_save"}
+
+
 def _export_keys(at):
-    return [str(b.key) for b in at.button if str(b.key).endswith(("_png", "_tiff", "_svg", "_pdf", "_save"))]
+    return [str(b.key) for b in at.button
+            if str(b.key).endswith(("_png", "_tiff", "_svg", "_pdf", "_save")) and str(b.key) not in _NOT_EXPORT]
 
 
 def _open_page(monkeypatch):

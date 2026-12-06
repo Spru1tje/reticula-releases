@@ -436,9 +436,8 @@ def page_sem():
     _gate_ok = bool(allims) and all(bool(_status.get(str(im.get("file")), False)) for im in allims)
     st.session_state["_tem_export_allowed"] = bool(_gate_ok)
     if not _gate_ok:
-        st.warning("The figures and export buttons are hidden until the scale of each image agrees with its file metadata "
-                   "(within 2 %) or is confirmed in that image's panel.")
-        return
+        st.warning("The export buttons are hidden until the scale of each image agrees with its file metadata "
+                   "(within 2 %) or is confirmed in that image's panel. The figures and controls stay visible.")
     if ims:
         sem_panel_fig(ims)
     sem_particles(allims)

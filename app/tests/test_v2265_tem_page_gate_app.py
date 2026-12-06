@@ -33,15 +33,15 @@ def _run_page(monkeypatch):
     return at, calls
 
 
-def test_mismatch_without_confirmation_hides_the_figures(monkeypatch):
+def test_mismatch_without_confirmation_keeps_figures_and_controls(monkeypatch):
     at, calls = _run_page(monkeypatch)
     at.radio(key=f"{HK}_src").set_value("manual (nm/px)").run()
     at.number_input(key=f"{HK}_pix").set_value(5.0).run()
     calls.clear()
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert calls == [], f"figures must not be drawn, got {calls}"
-    assert any("figures and export buttons are hidden" in w.value for w in at.warning)
+    assert calls == ["panel", "particles", "edx"], f"figures and controls must still be drawn, got {calls}"
+    assert any("export buttons are hidden" in w.value for w in at.warning)
 
 
 def test_confirmed_mismatch_draws_the_figures(monkeypatch):
