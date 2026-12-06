@@ -1131,6 +1131,12 @@ class Refinement:
         for p_ in phases:
             if p_.get("po_r") is not None and (p_["po_r"] < 0.45 or p_["po_r"] > 1.6):
                 n.append(f"{p_['name']}: preferred-orientation r = {p_['po_r']:.2f} is far from 1 – a strong texture; check the sample preparation (back-loading, spinning, capillary).")
+        # v2.26.x: a per-element B that ends on its limit is not a physical estimate: the model compensates for a misfit
+        on_bound = sorted(n_ for n_, p_ in self.P.items() if n_.startswith("sB")
+                          and min(abs(p_.value - p_.lo), abs(p_.value - p_.hi)) <= 1e-6 * (p_.hi - p_.lo))
+        if on_bound and self.mode == "rietveld":
+            n.append(f"parameter(s) {', '.join(on_bound)} sit(s) on their limit: the isotropic B per element is not determined by these data "
+                     "(the model compensates for a misfit). Do not report these B values.")
         # v2.25.x: state what was NOT refined in THIS run (atom positions, ADP and dispersion are optional per phase)
         struct = [i for i in range(len(self.phases)) if self.mode == "rietveld" and self._struct_mode(i)]
         missing = []
