@@ -226,6 +226,9 @@ def page_structure():
                 if _skip:
                     st.info("Not reachable with Cu Kα1 or outside the 2θ range: " + ", ".join(HK.label(h) for h in _skip))
             show(fig, f"{struct.name}_simulated_PXRD", data=pd.DataFrame({"2theta": sim.x, "I_sim": sim.y}))
+            from mfs import pattern_export as PE
+            x_s, y_s = np.asarray(sim.x, float), np.asarray(sim.y, float)
+            dl(st, "Simulated pattern (.xy)", lambda: PE.to_xy(x_s, y_s), f"{struct.name}_simulated_PXRD.xy", "cx_px_xy")
             st.dataframe(CPX.table(sticks, 30), hide_index=True, width="stretch")
     # ---- pores
     if is_mof:
