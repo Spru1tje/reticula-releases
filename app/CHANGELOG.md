@@ -1,3 +1,8 @@
+## 2.27.2 — 2026-12-08 (patch: Workbench page)
+
+- **Workbench page** is now in the release: create a work project, add samples, attach files and open one item. Before this, the release only had the PXRD "Assign to workproject" button, which needed a project that could not be created in the app (tests/test_workbench_page.py).
+- Correction: the 2.27.0 entry above described the Workbench as part of 2.27.0; the Workbench page was not in that release. It is in 2.27.2.
+
 ## 2.27.1 — 2026-12-08 (patch: editable NMR assignment table)
 
 - **NMR assignment table**: the multiplet cell of each H row can be changed by hand (auto, not observed, or one multiplet). Only the changed rows are fixed; the rest stays automatic. A reset button clears the manual corrections. Drag-and-drop still works (tests/test_v2271_nmr_assign_edit.py, synthetic data).
