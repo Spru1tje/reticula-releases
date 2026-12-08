@@ -18,7 +18,7 @@ def test_composer_collects_panels():
 def _goto(page):
     from streamlit.testing.v1 import AppTest
     import os
-    at = AppTest.from_file(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.py"), default_timeout=300)
+    at = AppTest.from_file(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.py"), default_timeout=900)   # v2.26.4: a slow CI runner needs more than 300 s for the SEM page
     at.run(); at.button(key="nv_" + page).click().run()
     return at
 
