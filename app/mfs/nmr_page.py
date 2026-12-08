@@ -295,7 +295,8 @@ def _characterisation(g):
             m = mults[mi] if mi is not None else None
             rows.append({"proton": "H" + gr["tag"], "on atom": ", ".join(f"{mol.GetAtomWithIdx(a).GetSymbol()}{a + 1}" for a in gr["atoms"]), "nH": gr["nH"],
                          "predicted δ": None if gr["shift"] is None else round(gr["shift"], 2), "confidence": gr["conf"],
-                         "assigned δ": None if m is None else round(m.centre, 2), "multiplet": "" if m is None else m.mult,
+                         "assigned δ": None if m is None else round(m.centre, 2), "multiplet": UI.cell_choice(gr["gid"], fixed, mults),
+                         "pattern": "" if m is None else m.mult,
                          "Δδ": None if (m is None or gr["shift"] is None) else round(m.centre - gr["shift"], 2),
                          "set by": "you" if gr["gid"] in fixed else "auto",
                          "reliability": {"ok": "✅ ok", "check": "🔎 check", "ambiguous": "↔️ ambiguous", "doubtful": "⚠️ doubtful"}[
@@ -305,7 +306,23 @@ def _characterisation(g):
         for gr, (lvl, why) in bad:
             (st.warning if lvl == "doubtful" else st.info)(f"{'⚠️' if lvl == 'doubtful' else '↔️'} **H{gr['tag']}** – {why}")
         with st.expander("Assignment table", expanded=bool(bad)):
-            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+            st.caption("Change a row's **multiplet** cell to correct that H by hand. 'auto' keeps the automatic assignment for it; "
+                       "'not observed' marks it as absent. Other cells are read-only.")
+            tbl = pd.DataFrame(rows, index=[gr["gid"] for gr in groups])
+            ek = "nmr1h_tbl|" + skey + "|" + repr(sorted(fixed.items()))  # new key after each change: no stale edits
+            edited = st.data_editor(tbl, hide_index=True, width="stretch", key=ek,
+                                    disabled=[c for c in tbl.columns if c != "multiplet"],
+                                    column_config={"multiplet": st.column_config.SelectboxColumn(
+                                        "multiplet", options=UI.multiplet_choices(mults), required=True)})
+            base = {int(gid): UI.cell_choice(gid, fixed, mults) for gid in tbl.index}
+            new = {int(gid): v for gid, v in zip(edited.index, edited["multiplet"])}
+            upd = UI.apply_cell_edits(fixed, base, new, mults)
+            if upd != fixed:
+                ss[fk] = {str(k): v for k, v in upd.items()}
+                st.rerun()
+            if st.button("Reset manual corrections", key="nmr1h_reset|" + skey, disabled=not fixed):
+                ss[fk] = {}
+                st.rerun()
             st.caption("Prediction: HOSE-code environments from experimental ¹H data in nmrshiftdb2 (held-out test: mean error "
                        "0.22 ppm, 79 % within 0.3 ppm). Exchangeable OH/NH are often not observed — they may stay unassigned.")
     # ---------------- impurities -----------------------------------------------------------------------------------------

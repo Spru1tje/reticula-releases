@@ -125,3 +125,52 @@ def widget(sp, mults, mol, groups, assignment, fixed, key, xlim=None):
         _COMP = components.declare_component("reticula_nmr_assign", path=component_dir())
     p = payload(sp, mults, mol, groups, assignment, fixed, xlim=xlim)
     return _COMP(skey=key, default=None, key="nmra_" + key, **p)
+
+
+# ---- v2.27.x: editable assignment table -------------------------------------------------------------------------------
+# A row of the table is one H group. Its "multiplet" cell is a choice: AUTO (no manual correction, the automatic assignment
+# decides), NOT_OBS (the group is marked as not observed), or one multiplet. Manual corrections are the same dict as for the
+# drag-and-drop component ({gid: multiplet index or None}); they are constraints, the rest stays automatic.
+AUTO = "auto (no manual correction)"
+NOT_OBS = "not observed"
+
+
+def _mult_label(i, m):
+    return f"#{i}  {m.centre:.2f} ppm  {m.mult}"
+
+
+def multiplet_choices(mults):
+    """Options of the 'multiplet' cell, in order: AUTO, NOT_OBS, then one label per multiplet (index prefix '#i')."""
+    return [AUTO, NOT_OBS] + [_mult_label(i, m) for i, m in enumerate(mults)]
+
+
+def cell_choice(gid, fixed, mults):
+    """The choice that a row shows: AUTO if the group has no manual correction, else NOT_OBS or the multiplet."""
+    fixed = {int(k): v for k, v in (fixed or {}).items()}
+    if int(gid) not in fixed:
+        return AUTO
+    v = fixed[int(gid)]
+    if v is None:
+        return NOT_OBS
+    if 0 <= int(v) < len(mults):
+        return _mult_label(int(v), mults[int(v)])
+    return AUTO
+
+
+def apply_cell_edits(fixed, baseline, edited, mults):
+    """baseline and edited: {gid: choice} before and after the edit. Only the rows whose choice changed are applied.
+    AUTO removes the manual correction of that row; NOT_OBS sets None; a multiplet label sets its index. Unknown labels are
+    ignored. Returns a new {int gid: index or None} dict."""
+    out = {int(k): v for k, v in (fixed or {}).items()}
+    labels = {_mult_label(i, m): i for i, m in enumerate(mults)}
+    for gid, choice in edited.items():
+        if choice == baseline.get(gid):
+            continue
+        gid = int(gid)
+        if choice == AUTO:
+            out.pop(gid, None)
+        elif choice == NOT_OBS:
+            out[gid] = None
+        elif choice in labels:
+            out[gid] = labels[choice]
+    return out
