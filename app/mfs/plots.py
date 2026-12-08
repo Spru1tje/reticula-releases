@@ -79,8 +79,12 @@ def draw_stacked(ax, traces, kind="pxrd", offset=1.1, label_side="right", invert
             y0 = np.nanmax(yv) - r_
         else:
             y0 = np.nanmin(yv)
-        yy = (yv - y0) / r_
-        yfull = (y - y0) / r_
+        if scale == "none":                       # v2.26.4: Normalisation = none: counts drawn as measured, no per-trace scaling
+            yy = yv.copy()
+            yfull = y.copy()
+        else:
+            yy = (yv - y0) / r_
+            yfull = (y - y0) / r_
         ax._mfs_stack.append((nm, y0, r_, base, k))
         yfull = np.where(m, yfull, np.nan)
         ax.plot(x, yfull + base, color=cols[k], lw=lw, solid_joinstyle="round", solid_capstyle="round")
