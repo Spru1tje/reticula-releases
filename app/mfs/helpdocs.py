@@ -943,6 +943,21 @@ DOCS["Sample database"] = _doc(
     B("A synthetic example list is bundled."),
 )
 
+DOCS["Workbench"] = _doc(
+    "Workbench – work projects with samples, files and results", "Group samples into a work project and open one item from it.",
+    H("What it does"),
+    P("A work project holds one or more samples. Files and results of every module can be attached to a sample, and one item "
+      "(for example one FTIR spectrum) can be opened on its own. The data is stored in Documents/Reticula/workbench.db."),
+    *terms("Work project: a named set of samples, for example one paper or one series.",
+           "Attached file: a data file linked to one sample of the project, with its technique."),
+    H("Tutorial"),
+    N("Copy the sample IDs from the sample database (1 · Samples). Nothing is copied from the data folders."),
+    N("Create a work project (2 · Work project) and add samples to it."),
+    N("Attach a file to a sample, or use 📌 Assign to workproject on a PXRD chart. Files and results appear in the table."),
+    N("Open one item from the list: FTIR and Raman spectra are drawn; other techniques show their results and file path."),
+    B("A sample that is not in the sample database cannot be added to a project. Add it to the sample database first."),
+)
+
 DOCS["Export guide"] = _doc(
     "Export guide – which file to export from each instrument", "Open the 'Export guide' module for the full table.",
     H("What it does"),

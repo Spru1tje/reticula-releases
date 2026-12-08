@@ -31,7 +31,7 @@ CATEGORIES = [
     ("Microscopy and particles", ["SEM / TEM / EDX", "Zeta / DLS"]),
     ("Kinetics and bio", ["Kinetics & adsorption", "SDS-PAGE (Image Lab)"]),
     ("Figures, data and tools", ["Defect calculator", "Figure composer", "Reticon", "Batch processing", "SI export bundle",
-                                 "Sample database", "Export guide", "Help and info"]),
+                                 "Sample database", "Workbench", "Export guide", "Help and info"]),
 ]
 
 # page -> icon file (without .svg)
@@ -39,7 +39,7 @@ ICON_FILE = {"Home": "home", "PXRD": "pxrd", "Structure (CIF)": "structure_cif",
              "FTIR / Raman": "ftir", "UV/Vis": "uvvis", "Photoluminescence": "photolum", "1H NMR (digest)": "nmr", "XPS": "xps",
              "ICP-OES / XRF": "icp", "TGA": "tga", "DSC": "dsc", "SEM / TEM / EDX": "sem", "Kinetics & adsorption": "kinetics",
              "SDS-PAGE (Image Lab)": "sds", "Zeta / DLS": "zeta", "Defect calculator": "defect", "Figure composer": "composer",
-             "Reticon": "reticon", "Batch processing": "batch", "SI export bundle": "si_export", "Sample database": "sample_db",
+             "Reticon": "reticon", "Batch processing": "batch", "SI export bundle": "si_export", "Sample database": "sample_db", "Workbench": "sample_db",
              "Export guide": "export_guide", "Help and info": "help"}
 
 

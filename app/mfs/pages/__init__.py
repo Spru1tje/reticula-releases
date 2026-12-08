@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import importlib
 
-MODULES = ("spectra", "nmr", "sorption", "thermal", "defects", "kinetics", "elemental", "microscopy", "bioassays", "structure", "workflow")
+MODULES = ("spectra", "nmr", "sorption", "thermal", "defects", "kinetics", "elemental", "microscopy", "bioassays", "structure", "workflow", "workbench")
 
 
 def modules():
