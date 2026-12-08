@@ -163,7 +163,7 @@ def test_attach_refuses_to_overwrite_an_existing_file_row(con):
     WP.create(con, "wp-a")
     WP.add_samples(con, "wp-a", ["S1"])
     WP.attach_files(con, "wp-a", ["S1"], ["/data/x.xy"], technique="PXRD")
-    with pytest.raises(Exception):
+    with pytest.raises(ValueError, match="already attached"):
         WP.attach_files(con, "wp-a", ["S1"], ["/data/x.xy"], technique="FTIR")
     assert [f["technique"] for f in WP.contents(con, "wp-a")["files"]] == ["PXRD"]    # the first row is untouched
 
@@ -173,7 +173,7 @@ def test_attach_is_atomic_when_a_later_insert_fails(con):
     WP.create(con, "wp-a")
     WP.add_samples(con, "wp-a", ["S1", "S2"])
     WP.attach_files(con, "wp-a", ["S2"], ["/data/a.xy"], technique="PXRD")       # S2/a.xy already present
-    with pytest.raises(Exception):
+    with pytest.raises(ValueError, match="already attached"):
         WP.attach_files(con, "wp-a", ["S1", "S2"], ["/data/a.xy"], technique="PXRD")
     assert WP.contents(con, "wp-a")["files"] and all(f["sample"] == "S2" for f in WP.contents(con, "wp-a")["files"])
     assert not [f for f in WP.contents(con, "wp-a")["files"] if f["sample"] == "S1"]    # S1 was not left half-written
