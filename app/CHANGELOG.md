@@ -1,3 +1,11 @@
+## 2.27.0 — 2026-12-08 (release: Workbench, werkprojecten en PXRD-koppeling)
+
+- **Workbench (nieuw)**: een werkproject met een of meer samples. Bestanden en resultaten van alle modules koppelen aan een sample, en één item direct ophalen (bijv. één FTIR-grafiek). Opslag is atomair: bij een fout wordt niets half geschreven.
+- **Toewijzen**: in de PXRD-pagina de knop "Assign to workproject": de grafiek wordt als PNG bij het gekozen sample opgeslagen. Bestaande bestanden worden nooit overschreven.
+- **Bestandsnamen**: het sample wordt uit de bestandsnaam gehaald. Een naam met twee samples, of een onbekende variant, koppelt niets en geeft een waarschuwing.
+- **Beperking**: een replicaatnaam zoals `Z801-F25_2.xy` telt als onbekend totdat de naam is aangepast.
+- De standaardmap van de Workbench staat buiten de repository: Documents/Reticula/workbench/<project>.
+
 ## 2.26.3 — 2026-12-06 (release: TEM-schaalcontrole, export-blokkade, PXRD-waarschuwing, QA)
 
 - **TEM**: schaalcontrole op de TEM-pagina. Bij een afwijking van meer dan 2 % tegen de metadata, zonder bevestiging, worden de figuren en exportknoppen op die pagina verborgen. Op andere pagina's blijft de export zichtbaar.
