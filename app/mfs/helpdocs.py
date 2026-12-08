@@ -607,7 +607,7 @@ DOCS["1H NMR (digest)"] = _doc(
     H("Tutorial: characterisation"),
     N("Upload a Bruker experiment folder as .zip (fid or processed pdata/1/1r), a JCAMP-DX file, a TopSpin 'totxt' export, or x,y text."),
     N("Phase, baseline and referencing are automatic; adjust if needed. Multiplets and J couplings are found."),
-    N("Draw the structure in the built-in editor (or paste a molfile or SMILES). The program predicts shifts (nmrshiftdb2 table) and assigns peaks to atoms; drag to correct."),
+    N("Draw the structure in the built-in editor (or paste a molfile or SMILES). The program predicts shifts (nmrshiftdb2 table) and assigns peaks to atoms; drag to correct, or change the multiplet cell of an H row in the Assignment table (auto, not observed, or a multiplet)."),
     N("Check impurities against the Fulmer 2010 and Gottlieb solvent tables. Make the labelled figure and the ACS-style peak list for the SI."),
     P("'Simple mode (black)' draws the whole figure in black."),
     H("Tutorial: digestion and qNMR"),
@@ -617,6 +617,7 @@ DOCS["1H NMR (digest)"] = _doc(
     P("A is the integral of a signal and N_H the number of protons it represents."),
     H("What is checked"),
     B("Phasing, baseline and referencing are automatic; the shift prediction is a database lookup, not a quantum calculation: check assignments by eye."),
+    B("A manual correction in the Assignment table applies only to that H row; all other rows keep the automatic assignment. Reset manual corrections clears them."),
     B(GP + "use a long enough relaxation delay (D1) for quantitative integrals."),
 )
 

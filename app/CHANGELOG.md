@@ -1,3 +1,8 @@
+## 2.27.1 — 2026-12-08 (patch: editable NMR assignment table)
+
+- **NMR assignment table**: the multiplet cell of each H row can be changed by hand (auto, not observed, or one multiplet). Only the changed rows are fixed; the rest stays automatic. A reset button clears the manual corrections. Drag-and-drop still works (tests/test_v2271_nmr_assign_edit.py, synthetic data).
+- **Known open point**: a KeyError `st.session_state has no key "nmr1h_k"` reported by a user on the NMR page is not reproduced yet (the slider keeps its state on the Standard and Advanced levels in an AppTest). It is not fixed in this release.
+
 ## 2.27.0 — 2026-12-08 (release: Workbench, werkprojecten en PXRD-koppeling)
 
 - **Workbench (nieuw)**: een werkproject met een of meer samples. Bestanden en resultaten van alle modules koppelen aan een sample, en één item direct ophalen (bijv. één FTIR-grafiek). Opslag is atomair: bij een fout wordt niets half geschreven.
