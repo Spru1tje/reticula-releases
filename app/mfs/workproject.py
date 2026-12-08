@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime
 import os
+import sqlite3
 
 from . import sampledb as SDB
 
@@ -62,7 +63,9 @@ def add_samples(con, project_id: str, sample_ids) -> int:
 
 def attach_files(con, project_id: str, sample_ids, paths, technique: str = "") -> int:
     """Attaches one or more files to one or more samples of the project in one go (one upload, several samples).
-    A sample that is not in the project is refused. Returns the number of (sample, file) pairs written."""
+    A sample that is not in the project is refused. A (sample, file) pair that is already attached is refused with a clear
+    message and nothing is overwritten. Returns the number of (sample, file) pairs written.
+    The rollback on error also rolls back an open transaction of the caller, not only this call's rows."""
     _need_project(con, project_id)
     sids = [str(s).strip() for s in sample_ids if str(s).strip()]
     members = {r[0] for r in con.execute("SELECT sample_id FROM project_samples WHERE project_id=?", (project_id,))}
@@ -70,12 +73,19 @@ def attach_files(con, project_id: str, sample_ids, paths, technique: str = "") -
     if outside:
         raise ValueError(f"not in this work project: {', '.join(outside)}")
     n = 0
-    for sid in sids:
-        for p in paths:
-            con.execute("INSERT OR REPLACE INTO project_files VALUES (?,?,?,?,?)",
-                        (project_id, sid, str(p), technique or SDB.technique(os.path.basename(str(p))), _now()))
-            n += 1
-    con.commit()
+    try:                                          # one transaction: all rows of this call, or none
+        for sid in sids:
+            for p in paths:
+                try:
+                    con.execute("INSERT INTO project_files VALUES (?,?,?,?,?)",
+                                (project_id, sid, str(p), technique or SDB.technique(os.path.basename(str(p))), _now()))
+                except sqlite3.IntegrityError:
+                    raise ValueError(f"already attached: {os.path.basename(str(p))} to sample {sid}; nothing overwritten") from None
+                n += 1
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
     return n
 
 
@@ -127,3 +137,57 @@ def item(con, project_id: str, sample_id: str, technique: str) -> dict:
     results = {k: v for k, v in con.execute("SELECT key, value FROM results WHERE sample_id=? AND section=? ORDER BY key",
                                             (sample_id, technique))}
     return {"sample": sample_id, "technique": technique, "files": files, "results": results}
+
+
+def assign(con, project_id: str, sample_id: str, technique: str, *, figure_png: bytes | None = None,
+           values: dict | None = None, label: str = "", out_dir: str | None = None) -> dict:
+    """Shared helper of the 'Assign to workproject' button (one for every module).
+
+    Assigns one chart and/or one set of values to a sample of a work project:
+    - the sample must already be in the project; otherwise nothing is written;
+    - no silent overwrite: a value that already exists with a different value raises (the caller decides), and a chart file
+      never replaces an existing one: its name gets a number suffix when it already exists;
+    - database rows are written first, then the chart file; if anything fails, the file written so far is removed and the
+      database changes are rolled back;
+    - the chart goes to out_dir, which defaults to Documents/Reticula/workbench/<project> (outside the repository).
+    Returns {'path': ..., 'values': n}."""
+    _need_project(con, project_id)
+    if not con.execute("SELECT 1 FROM project_samples WHERE project_id=? AND sample_id=?", (project_id, sample_id)).fetchone():
+        raise ValueError(f"not in this work project: {sample_id}")
+    import json
+    # 1. check the values before writing anything: an existing different value is refused, an identical one is a no-op
+    to_write = []
+    for k, v in (values or {}).items():
+        new = json.dumps(v, ensure_ascii=False)
+        row = con.execute("SELECT value FROM results WHERE sample_id=? AND section=? AND key=?", (sample_id, technique, k)).fetchone()
+        if row is not None and row[0] != new:
+            raise ValueError(f"{sample_id} {technique} {k} already has a different value ({row[0]}); nothing written")
+        if row is None:
+            to_write.append((k, new))
+    path = None
+    if figure_png is not None:
+        folder = out_dir or os.path.join(os.path.expanduser("~"), "Documents", "Reticula", "workbench", project_id)
+        os.makedirs(folder, exist_ok=True)
+        stem = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in f"{sample_id}_{technique}_{label or 'figure'}")
+        path, n = os.path.join(folder, stem + ".png"), 1
+        while os.path.exists(path):                 # never replace an existing chart: take a new name
+            path, n = os.path.join(folder, f"{stem}_{n}.png"), n + 1
+    written_file = None
+    try:
+        # 2. database rows first (one transaction)
+        if path is not None:
+            con.execute("INSERT INTO project_files VALUES (?,?,?,?,?)", (project_id, sample_id, path, technique, _now()))
+        for k, new in to_write:
+            con.execute("INSERT INTO results VALUES (?,?,?,?,?,?)", (sample_id, technique, k, new, f"workbench:{project_id}", _now()))
+        # 3. then the file; if writing it fails, the rows above are rolled back by the except below
+        if path is not None:
+            with open(path, "xb") as fh:            # 'x': fails if the file appeared meanwhile, never overwrites
+                fh.write(figure_png)
+            written_file = path
+        con.commit()
+    except Exception:
+        con.rollback()
+        if written_file and os.path.exists(written_file):
+            os.remove(written_file)
+        raise
+    return {"path": path, "values": len(to_write)}
