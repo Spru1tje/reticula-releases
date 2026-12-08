@@ -6,6 +6,15 @@
 - **Beperking**: een replicaatnaam zoals `Z801-F25_2.xy` telt als onbekend totdat de naam is aangepast.
 - De standaardmap van de Workbench staat buiten de repository: Documents/Reticula/workbench/<project>.
 
+## 2.26.4
+
+### Fix: PXRD Normalisation = none
+- With Normalisation set to none, the PXRD figure still scaled every pattern to a maximum of 1. Now the counts are drawn as measured; max, min-max and area still scale each trace (tests/test_v2264_pxrd_none.py).
+
+### CI
+- pytest-xdist added: CI tests run in parallel (-n auto), about 3x faster per job.
+- Changed-tests workflow (ci-changed.yml) with tools/select_tests.py: only the tests a change can affect run on push; core files and page modules run everything; nightly full run (nightly.yml).
+
 ## 2.26.3 — 2026-12-06 (release: TEM-schaalcontrole, export-blokkade, PXRD-waarschuwing, QA)
 
 - **TEM**: schaalcontrole op de TEM-pagina. Bij een afwijking van meer dan 2 % tegen de metadata, zonder bevestiging, worden de figuren en exportknoppen op die pagina verborgen. Op andere pagina's blijft de export zichtbaar.

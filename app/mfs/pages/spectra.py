@@ -95,7 +95,7 @@ def page_pxrd():
             rows.append(pd.DataFrame({"sample": f"{nm} · scan {k_}", "two_theta": s_["x"], "I_raw": s_["y"], "I_processed": ye}))
     st.session_state["_even|pxrdoff"] = 1.05      # traces are min-max scaled to 1 in the window -> even = 1.05
     def draw(ax, traces=traces, ref=ref, sticks=sticks):
-        P.draw_stacked(ax, traces, "pxrd", offset=off, xlim=(lo, hi), reference=ref, sticks=sticks if sticks_on else None)
+        P.draw_stacked(ax, traces, "pxrd", offset=off, xlim=(lo, hi), reference=ref, sticks=sticks if sticks_on else None, scale="none" if opts.get("norm") == "none" else "each")
     fig, ax = newfig(); draw(ax)
     show(fig, "PXRD", pd.concat(rows) if rows else None, draw, "PXRD", units={"x": "2theta"})
     _assign_to_workproject_button(fig, "pxrd", "PXRD", [f.name for _, f in samples])   # v2.27 pilot: one button, one sample

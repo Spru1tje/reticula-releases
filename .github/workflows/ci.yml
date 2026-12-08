@@ -53,7 +53,7 @@ jobs:
           MFS_NO_UPDATE_CHECK: "1"
           PYTHONUTF8: "0"          # keep the Windows default (cp1252) so encoding mistakes show up here, not at a user's PC
         run: |
-          python -m pytest -q -p no:cacheprovider \
+          python -m pytest -q -p no:cacheprovider -n auto \
             --ignore-glob='tests/*_e2e_browser.py' --ignore=tests/test_downloads_browser.py \
             --junitxml=../test-results.xml
       - uses: actions/upload-artifact@v4

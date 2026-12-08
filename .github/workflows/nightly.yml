@@ -1,0 +1,11 @@
+name: nightly
+
+# Every night: the full test suite, so a dependency the selector cannot see is still caught.
+on:
+  schedule:
+    - cron: "15 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  full:
+    uses: ./.github/workflows/ci.yml
