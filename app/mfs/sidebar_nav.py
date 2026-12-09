@@ -24,6 +24,7 @@ ICON_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 # category label -> pages (every page of ui.NAV must appear exactly once; a test checks this)
 CATEGORIES = [
     ("Start", ["Home"]),
+    ("Workbench", ["Workbench"]),                       # v2.27.3: own category, the hub for work projects of every module
     ("Structure and diffraction", ["PXRD", "Structure (CIF)"]),
     ("Porosity and sorption", ["N2 sorption (BET/PSD)"]),
     ("Spectroscopy and elements", ["FTIR / Raman", "UV/Vis", "Photoluminescence", "1H NMR (digest)", "XPS", "ICP-OES / XRF"]),
@@ -31,7 +32,7 @@ CATEGORIES = [
     ("Microscopy and particles", ["SEM / TEM / EDX", "Zeta / DLS"]),
     ("Kinetics and bio", ["Kinetics & adsorption", "SDS-PAGE (Image Lab)"]),
     ("Figures, data and tools", ["Defect calculator", "Figure composer", "Reticon", "Batch processing", "SI export bundle",
-                                 "Sample database", "Workbench", "Export guide", "Help and info"]),
+                                 "Sample database", "Export guide", "Help and info"]),
 ]
 
 # page -> icon file (without .svg)

@@ -355,6 +355,9 @@ def _show_impl(fig, stem, data, composer_fn, title, units, series, controls):
     from mfs import perf as _PF       # v2.11: unchanged figures are not re-rendered; cheap preview interpolation for big images
     if not _label_editor(fig, stem, controls):
         st.image(_PF.preview_png(fig, 200, _RENDER_LOCK))
+    from mfs import wbassign as WBA    # v2.27.3: 'Assign to workproject' under every chart of every module (mfs/wbassign.py)
+    if page not in WBA.NO_TECHNIQUE:
+        WBA.assign_button(fig, page, str(stem), list(SOURCES))
     if st.session_state.get("si_collect", True):
         _si_capture(fig, stem, data, title, locals().get("cfg"))
     downloads(fig, stem, data, cfg=locals().get("cfg"))

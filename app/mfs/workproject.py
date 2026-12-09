@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, name TEXT, notes TEXT,
 CREATE TABLE IF NOT EXISTS project_samples (project_id TEXT, sample_id TEXT, PRIMARY KEY (project_id, sample_id));
 CREATE TABLE IF NOT EXISTS project_files (project_id TEXT, sample_id TEXT, path TEXT, technique TEXT, added TEXT,
     PRIMARY KEY (project_id, sample_id, path));
+CREATE TABLE IF NOT EXISTS raw_data (sample_id TEXT, technique TEXT, name TEXT, sha256 TEXT, content BLOB, added TEXT,
+    PRIMARY KEY (sample_id, technique, name));
 """
 
 
@@ -76,9 +78,13 @@ def attach_files(con, project_id: str, sample_ids, paths, technique: str = "") -
     try:                                          # one transaction: all rows of this call, or none
         for sid in sids:
             for p in paths:
+                tech = technique or SDB.technique(os.path.basename(str(p)))
+                if os.path.exists(str(p)):          # v2.27.3: the raw data is kept in the workbench, per sample and technique
+                    with open(str(p), "rb") as fh:  # (a path that does not exist is only linked, as before)
+                        store_raw(con, sid, tech, os.path.basename(str(p)), fh.read())
                 try:
                     con.execute("INSERT INTO project_files VALUES (?,?,?,?,?)",
-                                (project_id, sid, str(p), technique or SDB.technique(os.path.basename(str(p))), _now()))
+                                (project_id, sid, str(p), tech, _now()))
                 except sqlite3.IntegrityError:
                     raise ValueError(f"already attached: {os.path.basename(str(p))} to sample {sid}; nothing overwritten") from None
                 n += 1
@@ -191,3 +197,52 @@ def assign(con, project_id: str, sample_id: str, technique: str, *, figure_png: 
             os.remove(written_file)
         raise
     return {"path": path, "values": len(to_write)}
+
+
+def store_raw(con, sample_id: str, technique: str, name: str, content: bytes) -> bool:
+    """v2.27.3: keeps a copy of one raw data file for one sample and technique, inside the workbench, so any work project can
+    use it (a comparison can take samples from several projects). Same name and same content: nothing written, returns False.
+    Same name with other content: refused, nothing overwritten. Does not commit: the caller commits."""
+    import hashlib
+    if not con.execute("SELECT 1 FROM samples WHERE id=?", (sample_id,)).fetchone():
+        raise ValueError(f"unknown sample: {sample_id}")
+    sha = hashlib.sha256(content).hexdigest()
+    row = con.execute("SELECT sha256 FROM raw_data WHERE sample_id=? AND technique=? AND name=?", (sample_id, technique, name)).fetchone()
+    if row is not None:
+        if row[0] == sha:
+            return False
+        raise ValueError(f"{sample_id} {technique} already has a different file named {name}; nothing overwritten")
+    con.execute("INSERT INTO raw_data VALUES (?,?,?,?,?,?)", (sample_id, technique, name, sha, sqlite3.Binary(content), _now()))
+    return True
+
+
+def raw_items(con, sample_id: str) -> list:
+    """(technique, name, content) of every stored raw file of one sample."""
+    return [(t, n, bytes(c)) for t, n, c in con.execute(
+        "SELECT technique, name, content FROM raw_data WHERE sample_id=? ORDER BY technique, name", (sample_id,))]
+
+
+def import_linked(con, sample_ids, src_db: str) -> int:
+    """Copies the files that the sample database links to these samples (its files table) into the workbench as raw data.
+    Returns how many were stored new. Missing files and name conflicts are skipped (a conflict is never overwritten)."""
+    if not os.path.exists(src_db):
+        return 0
+    s = sqlite3.connect(src_db)
+    try:
+        links = list(s.execute("SELECT sample_id, path, technique FROM files"))
+    except sqlite3.Error:
+        links = []
+    finally:
+        s.close()
+    n = 0
+    for sid, p, t in links:
+        if sid not in set(sample_ids) or not p or not os.path.exists(p):
+            continue
+        with open(p, "rb") as fh:
+            data = fh.read()
+        try:
+            n += store_raw(con, sid, t or SDB.technique(os.path.basename(p)) or "other", os.path.basename(p), data)
+        except ValueError:
+            continue
+    con.commit()
+    return n

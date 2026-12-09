@@ -948,6 +948,15 @@ DOCS["Workbench"] = _doc(
     H("What it does"),
     P("A work project holds one or more samples. Files and results of every module can be attached to a sample, and one item "
       "(for example one FTIR spectrum) can be opened on its own. The data is stored in Documents/Reticula/workbench.db."),
+    P("Under every chart of every module there is an 'Assign to workproject' panel. It appears once a work project exists. "
+      "The sample is found from the sample ID in the file name (a whole token, for example 'ZrO2-2' in 'ZrO2-2_PXRD.xy'); "
+      "a name with two IDs or an unknown ID links nothing and says why. The chart is saved as a PNG next to the project, "
+      "and an existing chart is never overwritten. This matching is general practice for file names, not checked against the data."),
+    P("Raw data: when a data file is attached, a copy of its raw data is kept in the workbench per sample and technique. "
+      "The copy does not depend on the original file, and it is available from every work project. Section 3 builds one figure "
+      "from the raw data of any samples: one panel per technique, one curve per sample. Normalising scales each curve to its "
+      "own maximum, which compares shapes, not absolute intensities. Section 4 puts the stored results of any samples side by "
+      "side, one column per sample. A different file under the same name for the same sample is refused, never overwritten."),
     *terms("Work project: a named set of samples, for example one paper or one series.",
            "Attached file: a data file linked to one sample of the project, with its technique."),
     H("Tutorial"),

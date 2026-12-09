@@ -1,7 +1,8 @@
-"""Reticula page module: Workbench (v2.28): work projects with samples, their attached files and results, and one item opened on its own.
+"""Reticula page module: Workbench (v2.27.3): work projects with samples, their attached files and results, one item opened on its own,
+one figure from the raw data of several samples (also from other work projects), and a side-by-side comparison of stored results.
 
-Data: Documents/Reticula/workbench.db (mfs.workproject). The sample IDs are copied from the sample database (reticula.db next to the
-sample store) first, because a work project only takes samples that are in its own database."""
+Data: Documents/Reticula/workbench.db (mfs.workproject, mfs.wbfigure). The sample IDs are copied from the sample database
+(reticula.db next to the sample store) first, because a work project only takes samples that are in its own database."""
 # ruff: noqa: F821
 from __future__ import annotations
 import os
@@ -93,7 +94,7 @@ def _project_block(con, pid):
     if rows:
         st.dataframe(pd.DataFrame(rows)[["sample", "technique", "kind", "path"]], hide_index=True, width="stretch")
     else:
-        st.caption("Nothing attached yet. Attach a file below, or use 📌 Assign to workproject on a PXRD chart.")
+        st.caption("Nothing attached yet. Attach a file below, or use 📌 Assign to workproject on a chart.")
     if members:
         with st.expander("Attach a file to a sample"):
             sid = st.selectbox("Sample", members, key=f"wb_att_s_{pid}")
@@ -101,9 +102,9 @@ def _project_block(con, pid):
             tech = st.text_input("Technique (empty = from the file name)", key=f"wb_att_t_{pid}")
             if st.button("Attach file", key=f"wb_att_go_{pid}") and path.strip():
                 try:
-                    WP.attach_files(con, pid, [sid], [path.strip()], tech.strip())
+                    WP.attach_files(con, pid, [sid], [path.strip()], tech.strip())   # also keeps a copy of the raw data
                     st.rerun()
-                except ValueError as e:
+                except (ValueError, OSError) as e:
                     st.error(str(e))
 
     if rows:
@@ -132,15 +133,101 @@ def _open_item(con, pid, rows):
             st.caption(f"{p} (no preview for {it['technique']} yet)")
 
 
+def _figure_block(con, pid):
+    """v2.27.3: one figure from the raw data of one or more samples, from any work project: one panel per technique, one curve per sample."""
+    import matplotlib.pyplot as plt
+    from mfs import wbfigure as WF
+    everyone = WF.all_samples(con)
+    members = _members(con, pid) if pid else []
+    with st.expander("3 · Figure from the raw data", expanded=False):
+        if not everyone:
+            st.caption("No samples in the workbench yet (section 1).")
+            return
+        if pid and members:
+            if st.button(f"Copy the linked data files of {pid}'s samples into the workbench", key=f"wbf_imp_{pid}",
+                         help="Raw data is kept per sample and technique, so it can be used from any work project."):
+                n = WP.import_linked(con, members, sample_db_path())
+                st.success(f"{n} data file(s) copied." if n else "Nothing new to copy.")
+        default = members[:2] if members else everyone[:2]
+        sel_s = st.multiselect("Samples (any work project)", everyone, default=default, key=f"wbf_s_{pid}",
+                               help="Pick samples from different work projects to compare them in one figure.")
+        techs = WF.techniques_of(con, sel_s) if sel_s else []
+        if not techs:
+            st.caption("No raw data for these samples yet. Attach a file in a work project (section 2), or copy the linked "
+                       "data files above.")
+            return
+        c1, c2 = st.columns([2, 1])
+        sel_t = c1.multiselect("Techniques (one panel each)", techs, default=techs[:1], key=f"wbf_t_{pid}")
+        norm = c2.checkbox("Normalise each curve", value=True, key=f"wbf_n_{pid}",
+                           help="Scales every curve to its own maximum, so samples with different intensities can be compared by shape.")
+        title = st.text_input("Figure title", value=(pid or "Figure"), key=f"wbf_title_{pid}")
+        if not sel_t:
+            st.info("Select at least one technique.")
+            return
+        series, problems = WF.collect_series(con, sel_s, sel_t)
+        for p in problems:
+            st.warning(f"Not plotted – {p}")
+        fig = WF.build_figure(series, normalize=norm, title=title) if series else None
+        if fig is None:
+            st.info("No readable data for this selection.")
+            return
+        st.pyplot(fig)
+        st.download_button("Download figure (PNG)", WF.figure_png(fig), file_name="workbench_figure.png", mime="image/png",
+                           key=f"wbf_dl_{pid}")
+        projects = [r[0] for r in con.execute("SELECT id FROM projects ORDER BY id")]
+        if projects:
+            with st.expander("Save this figure to a sample"):
+                save_pid = st.selectbox("Work project", projects, key=f"wbf_save_p_{pid}")
+                in_proj = set(_members(con, save_pid))
+                candidates = [s for s in sel_s if s in in_proj]
+                if not candidates:
+                    st.caption("None of the selected samples is in that work project.")
+                else:
+                    save_to = st.selectbox("Sample", candidates, key=f"wbf_save_s_{pid}")
+                    if st.button("Save figure", key=f"wbf_save_{pid}"):
+                        try:
+                            from mfs import wbfigure as WF2
+                            path = WF2.save_figure(con, save_pid, save_to, fig, label=title or "figure")
+                            st.success(f"Saved to {path}")
+                        except ValueError as e:
+                            st.warning(str(e))
+        plt.close(fig)
+
+
+def _compare_block(con, pid):
+    """v2.27.3: the stored results of two or more samples side by side (samples from any work project)."""
+    from mfs import wbfigure as WF
+    everyone = WF.all_samples(con)
+    members = _members(con, pid) if pid else []
+    with st.expander("4 · Compare samples (stored results)", expanded=False):
+        if len(everyone) < 2:
+            st.caption("Add at least two samples to the workbench to compare them.")
+            return
+        sel = st.multiselect("Samples to compare (any work project)", everyone, default=(members[:2] or everyone[:2]),
+                             key=f"wbc_s_{pid}")
+        if len(sel) < 2:
+            st.info("Select at least two samples.")
+            return
+        tab = WF.compare_table(WF.results_for(con, sel), sel)
+        if tab.empty:
+            st.caption("No stored results for these samples yet. Results appear here once a module has stored them for the sample.")
+        else:
+            st.dataframe(tab, hide_index=True, width="stretch")
+
+
 def page_workbench():
     st.header("🧰 Workbench")
-    st.caption("A work project holds one or more samples. Files and results of every module can be attached to a sample, "
-               "and one item (for example one FTIR spectrum) can be opened on its own. Stored in Documents/Reticula/workbench.db.")
+    st.caption("How to use it: 1) copy the sample IDs, 2) create a work project and add samples, 3) attach the data of a sample "
+               "(or use 📌 Assign to workproject on a chart in any module). The raw data is kept per sample and technique, so a "
+               "figure (section 3) or a comparison (section 4) can take samples from different work projects. "
+               "Stored in Documents/Reticula/workbench.db.")
     con = WP.connect(workbench_db_path())
     try:
         _samples_block(con)
         pid = _projects_block(con)
         if pid:
             _project_block(con, pid)
+        _figure_block(con, pid)
+        _compare_block(con, pid)
     finally:
         con.close()

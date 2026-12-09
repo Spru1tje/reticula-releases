@@ -1,3 +1,12 @@
+## 2.27.3 — 2026-12-09 (release: Workbench figuren, ruwe data en vergelijking)
+
+- **Workbench on every module**: 📌 Assign to workproject is now under every chart of every module (before only PXRD). The shared code moved to `mfs/wbassign.py`; `app.py show()` calls it, so new modules get it automatically (`tests/test_v2273_workbench_all.py`).
+- **Workbench in its own sidebar category** (right under Start); the page explains the three steps.
+- **Raw data kept per sample and technique**: attaching a file stores a copy in the workbench (table `raw_data`); "Copy the linked data files" does the same for files linked in the sample database. A copy does not depend on the original file's location.
+- **Figure from the raw data** (workbench section 3): samples from any work project, one panel per technique, one curve per sample, optional normalisation, PNG download, save to a sample of a project (`mfs/wbfigure.py`).
+- **Compare samples** (workbench section 4): stored results of any samples side by side.
+- Tests: `tests/test_v2273_workbench_figures.py` and the earlier workbench tests (55 passed in the focused set, not the full suite).
+
 ## 2.27.2 — 2026-12-08 (patch: Workbench page)
 
 - **Workbench page** is now in the release: create a work project, add samples, attach files and open one item. Before this, the release only had the PXRD "Assign to workproject" button, which needed a project that could not be created in the app (tests/test_workbench_page.py).
